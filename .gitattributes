@@ -1,0 +1,4 @@
+# 줄바꿈 정규화 (Windows·macOS 혼용 대비)
+* text=auto
+*.md text eol=lf
+*.json text eol=lf
