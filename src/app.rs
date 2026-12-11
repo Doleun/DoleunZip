@@ -1,6 +1,6 @@
 use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::TryRecvError;
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use eframe::egui;
@@ -8,6 +8,7 @@ use egui_extras::{Column, TableBuilder};
 
 use crate::archive::{self, CompressOptions, CompressionLevel, Entry, Event, ZipTask};
 use crate::browse::{self, FolderTree};
+use crate::instance;
 use crate::settings::{Settings, ThemeMode};
 use crate::{shell, theme, update, util, viewer};
 
@@ -110,6 +111,7 @@ pub struct App {
     viewer: Option<viewer::Viewer>,
     viewer_focus: bool,
     update: update::UpdateController,
+    instance_rx: Option<Receiver<instance::Command>>,
     #[cfg(debug_assertions)]
     update_auto_triggered: bool,
     delete_confirm: bool,
@@ -121,9 +123,14 @@ impl App {
         initial: Option<PathBuf>,
         extract_paths: Vec<PathBuf>,
         compress_paths: Vec<PathBuf>,
+        instance: Option<instance::Instance>,
     ) -> Self {
         let settings = Settings::load();
         theme::apply(&cc.egui_ctx, settings.theme);
+        let instance_rx = instance.map(|instance| {
+            instance.set_context(&cc.egui_ctx);
+            instance.into_rx()
+        });
 
         let mut error = None;
         if settings.shell_menu {
@@ -165,6 +172,7 @@ impl App {
             viewer: None,
             viewer_focus: false,
             update: update::UpdateController::default(),
+            instance_rx,
             #[cfg(debug_assertions)]
             update_auto_triggered: false,
             delete_confirm: false,
@@ -583,6 +591,57 @@ impl App {
             self.status = "취소하는 중...".to_string();
             self.auto_mode = false;
             self.queue.clear();
+        }
+    }
+
+    fn poll_instance(&mut self) {
+        let mut compress_paths = Vec::new();
+        let mut extract_paths = Vec::new();
+        let mut open_paths = Vec::new();
+
+        if let Some(rx) = &self.instance_rx {
+            while let Ok(command) = rx.try_recv() {
+                match command {
+                    instance::Command::Open(paths) => open_paths.extend(paths),
+                    instance::Command::Extract(paths) => extract_paths.extend(paths),
+                    instance::Command::Compress(paths) => compress_paths.extend(paths),
+                }
+            }
+        }
+
+        if let Some(path) = open_paths.into_iter().find(|path| path.is_file()) {
+            self.open_archive(&path);
+        }
+
+        if !extract_paths.is_empty() {
+            for path in extract_paths {
+                if path.is_file() && !self.queue.contains(&path) {
+                    self.queue.push_back(path);
+                }
+            }
+            self.auto_mode = true;
+            if self.task.is_none() {
+                self.start_next_auto();
+            }
+        }
+
+        if !compress_paths.is_empty() {
+            if self.task.is_some() {
+                self.error = Some("다른 작업이 끝난 뒤 압축해 주세요.".to_string());
+                return;
+            }
+            let mut known: HashSet<PathBuf> = self.compress.paths.iter().cloned().collect();
+            let mut fresh = Vec::new();
+            for path in compress_paths {
+                if path.exists() && known.insert(path.clone()) {
+                    fresh.push(path);
+                }
+            }
+            if self.compress.open {
+                self.compress.paths.extend(fresh);
+            } else if !fresh.is_empty() {
+                self.open_compress_dialog(fresh);
+            }
         }
     }
 
@@ -1758,6 +1817,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_task(&ctx);
+        self.poll_instance();
         self.update.poll();
         if self.update.take_retry() {
             self.update.retry_check(&ctx);

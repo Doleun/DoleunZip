@@ -1,6 +1,6 @@
 {
-    "version":  "0.3.1",
-    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.3.1/DoleunZip-0.3.1-setup.exe?v=7c82e343",
-    "sha256":  "7c82e343975a282c15ae75156bc3dc2d65d1a5311e53465e7bf3fcb133be97f1",
-    "notes":  "설정 초기화 문제 수정\n테마·파일 연결·우클릭 메뉴 유지"
+    "version":  "0.3.2",
+    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.3.2/DoleunZip-0.3.2-setup.exe?v=e560fd25",
+    "sha256":  "e560fd25a4d694d9865c6e3344399729b585063184a62dea3640a3b64f605369",
+    "notes":  "다중 선택 압축 단일 인스턴스 수정"
 }

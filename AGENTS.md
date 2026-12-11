@@ -1,7 +1,7 @@
 ﻿# DoleunZip — 프로젝트 지침
 
 > 최종 갱신: 2026-12-11
-> **현재 버전: 0.3.1**
+> **현재 버전: 0.3.2**
 
 허브의 `RULES.md`가 기본 적용된다. 이 문서에는 **이 프로젝트에만 해당하는 것**을 적는다.
 
@@ -48,7 +48,7 @@ ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸�
 - 개발 실행: `cargo run -- "C:\path\to\file.zip"`
 - 자동 풀기: `cargo run -- --extract "C:\path\to\file.zip"`
 - 빌드: `cargo build --release` → `target/release/doleunzip.exe`
-- 테스트: `cargo test` → 26개 통과 (+ ZIP64 수동 1개)
+- 테스트: `cargo test` → 27개 통과 (+ ZIP64 수동 1개)
 
 ## 새 PC에서 준비 (다른 컴퓨터에서 이어하기)
 
@@ -60,7 +60,7 @@ ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸�
    - 링크 오류가 나면 GNU 툴체인으로 맞춘다.
    - GNU 툴체인이면 **`windres`**가 PATH에 있어야 한다. (`build.rs`가 exe에 아이콘 리소스를 넣는다)
 5. `.env` 확인 (현재 비밀값 없음)
-6. `cargo test` → **26 passed** 확인 (+ ZIP64 수동 1개)
+6. `cargo test` → **27 passed** 확인 (+ ZIP64 수동 1개)
 7. `cargo run`으로 창이 뜨는지 확인한다.
 8. OpenCode로 폴더를 열고 `STATUS.md` → `PLAN.md` §7 → `BACKLOG.md` "지금" 순서로 읽는다.
 9. 허브 저장소는 `D:\Development\MainHub`(프로젝트의 형제)에 두고 `/hub-sync`를 실행한다. 경로가 다르면 먼저 확인한다.

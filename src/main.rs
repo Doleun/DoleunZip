@@ -3,6 +3,7 @@
 mod app;
 mod archive;
 mod browse;
+mod instance;
 mod settings;
 mod shell;
 mod theme;
@@ -44,6 +45,19 @@ fn main() -> eframe::Result {
         None => (None, Vec::new(), Vec::new()),
     };
 
+    let command = if !compress_paths.is_empty() {
+        instance::Command::Compress(compress_paths.clone())
+    } else if !extract_paths.is_empty() {
+        instance::Command::Extract(extract_paths.clone())
+    } else {
+        instance::Command::Open(initial.iter().cloned().collect())
+    };
+    let instance = match instance::start(command) {
+        Ok(instance::Start::Primary(instance)) => Some(instance),
+        Ok(instance::Start::Forwarded) => return Ok(()),
+        Err(_) => None,
+    };
+
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("DoleunZip")
         .with_inner_size([900.0, 600.0])
@@ -68,6 +82,7 @@ fn main() -> eframe::Result {
                 initial,
                 extract_paths,
                 compress_paths,
+                instance,
             )))
         }),
     )
