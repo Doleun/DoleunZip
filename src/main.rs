@@ -46,7 +46,9 @@ fn main() -> eframe::Result {
         .with_title("DoleunZip")
         .with_inner_size([900.0, 600.0])
         .with_min_inner_size([760.0, 480.0]);
-    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")) {
+    if let Ok(icon) =
+        eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/app-icon-1024.png"))
+    {
         viewport = viewport.with_icon(icon);
     }
 

@@ -31,6 +31,7 @@ ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸�
 ## 스택
 
 - Rust 1.100 + `eframe`/`egui` 0.38
+- 아이콘: `assets/icons/app-icon.svg`, 1024~16 PNG + `.ico` (허브 아이콘 가이드)
 - ZIP: `zip` 9.9 (AES-256·ZIP64·분할·내부 편집)
 - 7z: `sevenz-rust2` 0.27 (목록·풀기·암호)
 - 이미지: `image` 0.25 (jpg/png/gif/bmp/webp/tiff, 화면 크기 축소)
@@ -56,6 +57,7 @@ ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸�
 4. Rust 1.95 이상을 설치한다. (테스트 환경: `rustc 1.100.1`, `x86_64-pc-windows-gnu`)
    - MSVC 툴체인을 쓰면 Visual Studio Build Tools가 필요하다.
    - 링크 오류가 나면 GNU 툴체인으로 맞춘다.
+   - GNU 툴체인이면 **`windres`**가 PATH에 있어야 한다. (`build.rs`가 exe에 아이콘 리소스를 넣는다)
 5. `.env` 확인 (현재 비밀값 없음)
 6. `cargo test` → **20 passed** 확인 (+ ZIP64 수동 1개)
 7. `cargo run`으로 창이 뜨는지 확인한다.

@@ -18,7 +18,8 @@ M1~M5를 끝내고 **M6(다크 테마·`.zip` 연결·설치 파일·성능/문�
 - 테마: 라이트/다크, 설정에서 즉시 전환, `settings.json`에 저장.
 - `.zip` 연결: HKCU `DoleunZip.zip` ProgID + `.zip` 기본값/`OpenWithProgids`,
   `Applications\doleunzip.exe` 등록, 설정에서 켜고 끔.
-- 아이콘: `assets/icon.png`·`assets/icon.ico`, 타이틀바에 표시.
+- 아이콘: `assets/icons/app-icon.svg` 원본 + 1024~16 PNG + `.ico`. 허브 배지 템플릿 그대로.
+  16px 확인: 타일·ZIP 형상 식별 가능, 배지는 점으로 보임.
 - 설치 파일: `installer/DoleunZip.iss` (Inno Setup 7.1.1, 현재 사용자, 관리자 권한 없음).
   - `dist\DoleunZip-0.1.0-setup.exe` 빌드 확인 (6.07MB, `dist/`는 git 제외).
   - 실제 설치 → 실행 → `.zip` 연결 확인 → 제거 → HKCU 키 정리까지 확인.
