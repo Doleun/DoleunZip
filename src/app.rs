@@ -132,8 +132,6 @@ impl App {
                     error = Some(register_error);
                 }
             }
-        } else if let Err(register_error) = shell::unregister_all() {
-            error = Some(register_error);
         }
         if settings.zip_association {
             if let Ok(exe) = std::env::current_exe() {
@@ -142,10 +140,6 @@ impl App {
                         error = Some(register_error);
                     }
                 }
-            }
-        } else if let Err(register_error) = shell::unregister_zip_association() {
-            if error.is_none() {
-                error = Some(register_error);
             }
         }
 

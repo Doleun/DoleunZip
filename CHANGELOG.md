@@ -2,6 +2,17 @@
 
 모든 주요 변경을 기록한다. 날짜는 `YYYY-MM-DD`.
 
+## [0.3.1] - 2026-12-12
+
+### Fixed
+
+- 업데이트·재실행 후 테마·`.zip` 연결·우클릭 메뉴가 풀리는 문제 (`ISSUE-001`)
+  - 원인: 검증 스크립트가 실제 `%APPDATA%\DoleunZip\settings.json`을 덮어썼고,
+    앱이 시작 시 `false` 설정을 보고 HKCU 등록을 지웠다.
+  - 테스트는 `DOLEUNZIP_SETTINGS_DIR`로 격리한다.
+  - 설정이 `false`여도 시작 시 HKCU를 임의로 지우지 않는다. (설정 화면에서 끌 때만 해제)
+  - `settings.json` 저장을 임시 파일 + `.bak` 백업으로 바꿔 손상 시 복구한다.
+
 ## [0.3.0] - 2026-12-12
 
 ### Changed

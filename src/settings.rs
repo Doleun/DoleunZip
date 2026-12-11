@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -38,10 +38,10 @@ impl Default for Settings {
 impl Settings {
     pub fn load() -> Self {
         let path = path();
-        let Ok(text) = fs::read_to_string(&path) else {
-            return Self::default();
-        };
-        parse(&text)
+        let backup = backup_path(&path);
+        load_file(&path)
+            .or_else(|| load_file(&backup))
+            .unwrap_or_default()
     }
 
     pub fn save(&self) {
@@ -49,13 +49,35 @@ impl Settings {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        if let Ok(text) = serde_json::to_string_pretty(self) {
-            let _ = fs::write(path, text);
+        let Ok(text) = serde_json::to_string_pretty(self) else {
+            return;
+        };
+
+        let temporary = path.with_extension("json.tmp");
+        if fs::write(&temporary, text).is_err() {
+            return;
         }
+
+        if path.is_file() {
+            let _ = fs::copy(&path, backup_path(&path));
+        }
+        #[cfg(windows)]
+        {
+            let _ = fs::remove_file(&path);
+        }
+        let _ = fs::rename(&temporary, &path);
     }
 }
 
+fn load_file(path: &Path) -> Option<Settings> {
+    let text = fs::read_to_string(path).ok()?;
+    parse_optional(&text)
+}
+
 pub fn path() -> PathBuf {
+    if let Some(directory) = std::env::var_os("DOLEUNZIP_SETTINGS_DIR") {
+        return PathBuf::from(directory).join("settings.json");
+    }
     match std::env::var_os("APPDATA") {
         Some(appdata) => PathBuf::from(appdata)
             .join("DoleunZip")
@@ -64,9 +86,18 @@ pub fn path() -> PathBuf {
     }
 }
 
+fn backup_path(path: &Path) -> PathBuf {
+    path.with_extension("json.bak")
+}
+
+#[cfg(test)]
 fn parse(text: &str) -> Settings {
+    parse_optional(text).unwrap_or_default()
+}
+
+fn parse_optional(text: &str) -> Option<Settings> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    serde_json::from_str(text).unwrap_or_default()
+    serde_json::from_str(text).ok()
 }
 
 #[cfg(test)]
