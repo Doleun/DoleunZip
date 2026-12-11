@@ -18,6 +18,8 @@ pub struct Settings {
     pub theme: ThemeMode,
     pub shell_menu: bool,
     pub zip_association: bool,
+    pub update_check: bool,
+    pub last_update_check: u64,
 }
 
 impl Default for Settings {
@@ -27,6 +29,8 @@ impl Default for Settings {
             theme: ThemeMode::Light,
             shell_menu: true,
             zip_association: true,
+            update_check: true,
+            last_update_check: 0,
         }
     }
 }
@@ -87,6 +91,7 @@ mod tests {
         let settings = Settings::default();
         assert!(settings.shell_menu);
         assert!(settings.zip_association);
+        assert!(settings.update_check);
         assert_eq!(settings.theme, ThemeMode::Light);
     }
 

@@ -5,6 +5,7 @@ mod archive;
 mod settings;
 mod shell;
 mod theme;
+mod update;
 mod util;
 mod viewer;
 

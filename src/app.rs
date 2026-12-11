@@ -1,4 +1,4 @@
-﻿use std::collections::VecDeque;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::TryRecvError;
 use std::time::Duration;
@@ -8,7 +8,7 @@ use egui_extras::{Column, TableBuilder};
 
 use crate::archive::{self, CompressOptions, CompressionLevel, Entry, Event, ZipTask};
 use crate::settings::{Settings, ThemeMode};
-use crate::{shell, theme, util, viewer};
+use crate::{shell, theme, update, util, viewer};
 
 enum TaskKind {
     Extract {
@@ -104,6 +104,9 @@ pub struct App {
     archive_password: Option<String>,
     viewer: Option<viewer::Viewer>,
     viewer_focus: bool,
+    update: update::UpdateController,
+    #[cfg(debug_assertions)]
+    update_auto_triggered: bool,
     delete_confirm: bool,
 }
 
@@ -158,6 +161,9 @@ impl App {
             archive_password: None,
             viewer: None,
             viewer_focus: false,
+            update: update::UpdateController::default(),
+            #[cfg(debug_assertions)]
+            update_auto_triggered: false,
             delete_confirm: false,
         };
 
@@ -171,6 +177,16 @@ impl App {
             app.start_next_auto();
         } else if !compress_paths.is_empty() {
             app.open_compress_dialog(compress_paths);
+        }
+
+        if app.settings.update_check
+            && update::update_due(app.settings.last_update_check)
+            && update::auto_check_available()
+        {
+            app.settings.last_update_check = update::now_secs();
+            app.settings.save();
+            app.update
+                .start_check(&cc.egui_ctx, egui::ViewportId::ROOT, false);
         }
 
         app
@@ -1420,6 +1436,49 @@ impl App {
                 ui.add_space(12.0);
                 ui.separator();
                 ui.add_space(8.0);
+                ui.label(theme::strong("업데이트", 18.0));
+                ui.add_space(6.0);
+
+                let mut update_check = self.settings.update_check;
+                if ui
+                    .checkbox(&mut update_check, "시작할 때 업데이트 확인")
+                    .changed()
+                {
+                    self.settings.update_check = update_check;
+                    self.settings.save();
+                }
+
+                ui.horizontal(|ui| {
+                    let busy = self.update.is_checking() || self.update.is_downloading();
+                    if ui
+                        .add_enabled(!busy, egui::Button::new("지금 확인"))
+                        .clicked()
+                    {
+                        self.settings.last_update_check = update::now_secs();
+                        self.settings.save();
+                        self.update.start_check(ctx, egui::ViewportId::ROOT, true);
+                    }
+                    ui.label(
+                        egui::RichText::new(format!("현재 버전 {}", env!("CARGO_PKG_VERSION")))
+                            .font(theme::regular(13.0))
+                            .color(theme::text_muted()),
+                    );
+                });
+
+                if let Some(status) = self.update.settings_status() {
+                    ui.label(
+                        egui::RichText::new(status)
+                            .font(theme::regular(12.0))
+                            .color(theme::text_muted()),
+                    );
+                }
+                if let Some(error) = self.update.error() {
+                    ui.colored_label(theme::DANGER, error);
+                }
+
+                ui.add_space(12.0);
+                ui.separator();
+                ui.add_space(8.0);
                 ui.label(theme::strong("정보", 18.0));
                 ui.add_space(4.0);
                 ui.label(theme::strong("DoleunZip", 18.0));
@@ -1446,6 +1505,21 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_task(&ctx);
+        self.update.poll();
+        #[cfg(debug_assertions)]
+        if !self.update_auto_triggered
+            && std::env::var_os("DOLEUNZIP_AUTO_UPDATE").is_some()
+            && self.update.has_update()
+        {
+            self.update_auto_triggered = true;
+            self.update.start_download_now(&ctx);
+        }
+        if let Some(path) = self.update.take_ready() {
+            match update::launch_installer(&path) {
+                Ok(()) => std::process::exit(0),
+                Err(error) => self.update.set_error(error),
+            }
+        }
         self.top_bar(ui);
         self.status_bar(ui);
         self.central(ui);
@@ -1454,6 +1528,7 @@ impl eframe::App for App {
         self.rename_window(&ctx);
         self.delete_window(&ctx);
         self.settings_window(&ctx);
+        self.update.window(&ctx);
         self.show_viewer(ui);
     }
 }
