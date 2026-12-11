@@ -135,7 +135,7 @@ fn register_extract(key_path: &str, exe: &Path) -> Result<(), String> {
     let (command_key, _) = key
         .create_subkey("command")
         .map_err(|error| format!("우클릭 명령 키를 만들지 못했습니다: {error}"))?;
-    let command = format!("\"{}\" --extract %*", exe.display());
+    let command = format!("\"{}\" --extract \"%1\" %*", exe.display());
     command_key
         .set_value("", &command)
         .map_err(|error| format!("우클릭 명령을 쓰지 못했습니다: {error}"))?;
@@ -159,7 +159,7 @@ pub fn register_compress(exe: &Path) -> Result<(), String> {
     let (command_key, _) = key
         .create_subkey("command")
         .map_err(|error| format!("압축 명령 키를 만들지 못했습니다: {error}"))?;
-    let command = format!("\"{}\" --compress %*", exe.display());
+    let command = format!("\"{}\" --compress \"%1\" %*", exe.display());
     command_key
         .set_value("", &command)
         .map_err(|error| format!("압축 명령을 쓰지 못했습니다: {error}"))?;

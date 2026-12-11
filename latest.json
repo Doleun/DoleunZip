@@ -1,6 +1,6 @@
 {
-    "version":  "0.3.2",
-    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.3.2/DoleunZip-0.3.2-setup.exe?v=e560fd25",
-    "sha256":  "e560fd25a4d694d9865c6e3344399729b585063184a62dea3640a3b64f605369",
-    "notes":  "다중 선택 압축 단일 인스턴스 수정"
+    "version":  "0.3.3",
+    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.3.3/DoleunZip-0.3.3-setup.exe?v=cabe7ac1",
+    "sha256":  "cabe7ac150f1706f901ca9de5be602e91f63e3db2c8c930bd2bf3f637e37aeed",
+    "notes":  "우클릭 압축/풀기 경로 전달 수정"
 }
