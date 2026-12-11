@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::TryRecvError;
 use std::time::Duration;
@@ -7,6 +7,7 @@ use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 
 use crate::archive::{self, CompressOptions, CompressionLevel, Entry, Event, ZipTask};
+use crate::browse::{self, FolderTree};
 use crate::settings::{Settings, ThemeMode};
 use crate::{shell, theme, update, util, viewer};
 
@@ -91,6 +92,10 @@ pub struct App {
     archive: Option<PathBuf>,
     entries: Vec<Entry>,
     selected: Option<usize>,
+    selected_folder: Option<String>,
+    current_folder: String,
+    folder_tree: Option<FolderTree>,
+    expanded: HashSet<String>,
     task: Option<TaskState>,
     queue: VecDeque<PathBuf>,
     auto_mode: bool,
@@ -148,6 +153,10 @@ impl App {
             archive: None,
             entries: Vec::new(),
             selected: None,
+            selected_folder: None,
+            current_folder: String::new(),
+            folder_tree: None,
+            expanded: HashSet::new(),
             task: None,
             queue: VecDeque::new(),
             auto_mode: false,
@@ -226,6 +235,10 @@ impl App {
             self.archive = None;
             self.entries.clear();
             self.selected = None;
+            self.selected_folder = None;
+            self.current_folder.clear();
+            self.folder_tree = None;
+            self.expanded.clear();
             self.archive_password = None;
             self.error = Some(match extension.as_str() {
                 "rar" => "RAR은 1차에서 지원하지 않습니다.".to_string(),
@@ -240,6 +253,9 @@ impl App {
                 self.archive = Some(path.to_path_buf());
                 self.entries = entries;
                 self.selected = None;
+                self.selected_folder = None;
+                self.current_folder.clear();
+                self.rebuild_tree();
                 self.archive_password = password.map(str::to_string);
                 self.status.clear();
                 self.error = None;
@@ -249,6 +265,10 @@ impl App {
                 self.archive = None;
                 self.entries.clear();
                 self.selected = None;
+                self.selected_folder = None;
+                self.current_folder.clear();
+                self.folder_tree = None;
+                self.expanded.clear();
                 self.archive_password = None;
                 if is_password_error(&error) {
                     self.password = PasswordDialog {
@@ -280,14 +300,31 @@ impl App {
             Ok(entries) => {
                 self.entries = entries;
                 self.selected = None;
+                self.selected_folder = None;
+                self.rebuild_tree();
                 self.error = None;
             }
             Err(error) => {
                 self.entries.clear();
                 self.selected = None;
+                self.selected_folder = None;
+                self.current_folder.clear();
+                self.folder_tree = None;
+                self.expanded.clear();
                 self.error = Some(error);
             }
         }
+    }
+
+    fn rebuild_tree(&mut self) {
+        let tree = FolderTree::build(&self.entries);
+        if tree.find(&self.current_folder).is_none() {
+            self.current_folder.clear();
+        }
+        self.folder_tree = Some(tree);
+        self.expanded.clear();
+        self.expanded
+            .extend(browse::ancestors(&self.current_folder));
     }
 
     fn start_extract(&mut self, selected_only: bool) {
@@ -432,6 +469,11 @@ impl App {
     }
 
     fn selected_indices(&self) -> Option<Vec<usize>> {
+        if let Some(folder) = &self.selected_folder {
+            let tree = self.folder_tree.as_ref()?;
+            let indices = tree.entries_under(&self.entries, folder);
+            return (!indices.is_empty()).then_some(indices);
+        }
         let selected = self.selected?;
         let entry = self.entries.get(selected)?;
         if entry.is_dir {
@@ -726,53 +768,111 @@ impl App {
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         let mut open_clicked = false;
         let mut extract_clicked = false;
+        let mut extract_all_clicked = false;
         let mut delete_clicked = false;
         let mut rename_clicked = false;
+        let mut settings_clicked = false;
+        let mut quit_clicked = false;
+        let mut up_clicked = false;
+        let mut root_clicked = false;
+        let mut refresh_clicked = false;
 
-        egui::Panel::top("toolbar")
-            .exact_size(44.0)
+        egui::Panel::top("menu")
+            .exact_size(30.0)
             .frame(
                 egui::Frame::new()
                     .fill(theme::bg())
-                    .inner_margin(egui::Margin::symmetric(12, 2)),
+                    .inner_margin(egui::Margin::symmetric(8, 0)),
             )
             .show(ui, |ui| {
-                ui.horizontal_centered(|ui| {
-                    open_clicked = ui
-                        .add_enabled(
-                            self.task.is_none(),
-                            egui::Button::new("열기").min_size(egui::vec2(64.0, 40.0)),
-                        )
-                        .clicked();
-
-                    extract_clicked = ui
-                        .add_enabled(
-                            self.task.is_none() && self.archive.is_some(),
-                            egui::Button::new("풀기").min_size(egui::vec2(64.0, 40.0)),
-                        )
-                        .clicked();
-
-                    let edit_enabled =
-                        self.task.is_none() && self.archive.is_some() && self.selected.is_some();
-                    delete_clicked = ui
-                        .add_enabled(
-                            edit_enabled,
-                            egui::Button::new("삭제").min_size(egui::vec2(64.0, 40.0)),
-                        )
-                        .clicked();
-                    rename_clicked = ui
-                        .add_enabled(
-                            edit_enabled,
-                            egui::Button::new("이름변경").min_size(egui::vec2(88.0, 40.0)),
-                        )
-                        .clicked();
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().button_padding = egui::vec2(8.0, 2.0);
+                ui.spacing_mut().interact_size.y = 24.0;
+                egui::MenuBar::new().ui(ui, |ui| {
+                    ui.menu_button("파일", |ui| {
                         if ui
-                            .add(egui::Button::new("설정").min_size(egui::vec2(64.0, 40.0)))
+                            .add_enabled(self.task.is_none(), egui::Button::new("열기..."))
                             .clicked()
                         {
-                            self.settings_open = true;
+                            open_clicked = true;
+                        }
+                        ui.separator();
+                        if ui
+                            .add_enabled(
+                                self.task.is_none()
+                                    && self.archive.is_some()
+                                    && (self.selected.is_some() || self.selected_folder.is_some()),
+                                egui::Button::new("풀기"),
+                            )
+                            .clicked()
+                        {
+                            extract_clicked = true;
+                        }
+                        if ui
+                            .add_enabled(
+                                self.task.is_none() && self.archive.is_some(),
+                                egui::Button::new("전체 풀기"),
+                            )
+                            .clicked()
+                        {
+                            extract_all_clicked = true;
+                        }
+                        ui.separator();
+                        if ui.button("설정...").clicked() {
+                            settings_clicked = true;
+                        }
+                        if ui.button("종료").clicked() {
+                            quit_clicked = true;
+                        }
+                    });
+
+                    ui.menu_button("편집", |ui| {
+                        let edit_enabled = self.task.is_none()
+                            && self.archive.is_some()
+                            && self.selected.is_some();
+                        if ui
+                            .add_enabled(edit_enabled, egui::Button::new("삭제"))
+                            .clicked()
+                        {
+                            delete_clicked = true;
+                        }
+                        if ui
+                            .add_enabled(edit_enabled, egui::Button::new("이름변경..."))
+                            .clicked()
+                        {
+                            rename_clicked = true;
+                        }
+                    });
+
+                    ui.menu_button("보기", |ui| {
+                        if ui
+                            .add_enabled(
+                                self.archive.is_some() && !self.current_folder.is_empty(),
+                                egui::Button::new("상위 폴더"),
+                            )
+                            .clicked()
+                        {
+                            up_clicked = true;
+                        }
+                        if ui
+                            .add_enabled(
+                                self.archive.is_some() && !self.current_folder.is_empty(),
+                                egui::Button::new("처음으로"),
+                            )
+                            .clicked()
+                        {
+                            root_clicked = true;
+                        }
+                        if ui
+                            .add_enabled(self.archive.is_some(), egui::Button::new("새로고침"))
+                            .clicked()
+                        {
+                            refresh_clicked = true;
+                        }
+                    });
+
+                    ui.menu_button("도움말", |ui| {
+                        if ui.button("정보").clicked() {
+                            settings_clicked = true;
                         }
                     });
                 });
@@ -784,12 +884,47 @@ impl App {
         if extract_clicked {
             self.start_extract(true);
         }
+        if extract_all_clicked {
+            self.start_extract(false);
+        }
         if delete_clicked {
             self.delete_confirm = true;
         }
         if rename_clicked {
             self.open_rename_dialog();
         }
+        if settings_clicked {
+            self.settings_open = true;
+        }
+        if quit_clicked {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        if up_clicked {
+            let parent = browse::parent_path(&self.current_folder).to_string();
+            self.navigate_to(parent);
+        }
+        if root_clicked {
+            self.navigate_to(String::new());
+        }
+        if refresh_clicked {
+            self.refresh_archive();
+        }
+    }
+
+    fn navigate_to(&mut self, folder: String) {
+        if let Some(tree) = &self.folder_tree {
+            if tree.find(&folder).is_none() {
+                return;
+            }
+        } else {
+            return;
+        }
+        self.current_folder = folder;
+        self.selected = None;
+        self.selected_folder = None;
+        self.expanded.clear();
+        self.expanded
+            .extend(browse::ancestors(&self.current_folder));
     }
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
@@ -860,7 +995,11 @@ impl App {
             return String::new();
         }
         let files = self.entries.iter().filter(|entry| !entry.is_dir).count();
-        let dirs = self.entries.len() - files;
+        let dirs = self
+            .folder_tree
+            .as_ref()
+            .map(|tree| tree.folder_count())
+            .unwrap_or_else(|| self.entries.len().saturating_sub(files));
         let total: u64 = self
             .entries
             .iter()
@@ -875,6 +1014,70 @@ impl App {
 
     fn central(&mut self, ui: &mut egui::Ui) {
         let mut clear_error = false;
+
+        if self.archive.is_none() {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(theme::surface()))
+                .show(ui, |ui| {
+                    if let Some(error) = &self.error {
+                        ui.horizontal(|ui| {
+                            ui.colored_label(theme::DANGER, format!("오류: {error}"));
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui.small_button("닫기").clicked() {
+                                        clear_error = true;
+                                    }
+                                },
+                            );
+                        });
+                        ui.separator();
+                    }
+                    self.empty_state(ui);
+                });
+            if clear_error {
+                self.error = None;
+            }
+            return;
+        }
+
+        let mut clicked_folder = None;
+        egui::Panel::left("folder_tree")
+            .resizable(true)
+            .default_size(210.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::bg())
+                    .inner_margin(egui::Margin::symmetric(8, 6)),
+            )
+            .show(ui, |ui| {
+                ui.label(theme::strong("폴더", 12.0));
+                ui.separator();
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        if let Some(tree) = &self.folder_tree {
+                            let root_label = self
+                                .archive
+                                .as_ref()
+                                .and_then(|path| path.file_stem())
+                                .and_then(|name| name.to_str())
+                                .unwrap_or("압축 파일");
+                            draw_folder_tree(
+                                ui,
+                                &tree.root,
+                                root_label,
+                                &mut self.expanded,
+                                &self.current_folder,
+                                &mut clicked_folder,
+                            );
+                        }
+                    });
+            });
+
+        if let Some(folder) = clicked_folder {
+            self.navigate_to(folder);
+        }
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::surface()))
@@ -891,97 +1094,153 @@ impl App {
                     ui.separator();
                 }
 
-                if self.archive.is_none() {
-                    self.empty_state(ui);
-                    return;
+                let mut go_up = false;
+                ui.horizontal(|ui| {
+                    go_up = ui
+                        .add_enabled(
+                            !self.current_folder.is_empty(),
+                            egui::Button::new("↑ 상위").small(),
+                        )
+                        .clicked();
+                    let path = if self.current_folder.is_empty() {
+                        "루트".to_string()
+                    } else {
+                        self.current_folder.replace('/', " / ")
+                    };
+                    ui.label(
+                        egui::RichText::new(path)
+                            .font(theme::regular(12.0))
+                            .color(theme::text_muted()),
+                    );
+                });
+                ui.separator();
+
+                if go_up {
+                    let parent = browse::parent_path(&self.current_folder).to_string();
+                    self.navigate_to(parent);
                 }
 
-                let mut clicked = None;
-                let mut double_clicked = None;
-                TableBuilder::new(ui)
-                    .striped(false)
-                    .resizable(false)
-                    .sense(egui::Sense::click())
-                    .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-                    .column(Column::remainder().at_least(220.0))
-                    .column(Column::exact(90.0))
-                    .column(Column::exact(90.0))
-                    .column(Column::exact(110.0))
-                    .header(30.0, |mut header| {
-                        header.col(|ui| {
-                            ui.label(theme::strong("이름", 13.0));
-                        });
-                        header.col(|ui| {
-                            ui.label(theme::strong("크기", 13.0));
-                        });
-                        header.col(|ui| {
-                            ui.label(theme::strong("압축 크기", 13.0));
-                        });
-                        header.col(|ui| {
-                            ui.label(theme::strong("수정일", 13.0));
-                        });
-                    })
-                    .body(|body| {
-                        body.rows(30.0, self.entries.len(), |mut row| {
-                            let index = row.index();
-                            let entry = &self.entries[index];
-                            row.set_selected(self.selected == Some(index));
+                let rows = self
+                    .folder_tree
+                    .as_ref()
+                    .map(|tree| tree.rows(&self.entries, &self.current_folder))
+                    .unwrap_or_default();
 
-                            row.col(|ui| {
-                                ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(entry.display_name())
-                                            .font(theme::regular(13.0)),
-                                    )
-                                    .wrap_mode(egui::TextWrapMode::Truncate),
-                                );
-                            });
-                            row.col(|ui| {
-                                if !entry.is_dir {
-                                    ui.label(
-                                        egui::RichText::new(util::format_size(entry.size))
-                                            .font(theme::regular(13.0)),
-                                    );
-                                }
-                            });
-                            row.col(|ui| {
-                                if !entry.is_dir {
-                                    let compressed = if entry.compressed_size == 0 && entry.size > 0
-                                    {
-                                        "-".to_string()
-                                    } else {
-                                        util::format_size(entry.compressed_size)
-                                    };
-                                    ui.label(
-                                        egui::RichText::new(compressed).font(theme::regular(13.0)),
-                                    );
-                                }
-                            });
-                            row.col(|ui| {
-                                ui.label(
-                                    egui::RichText::new(&entry.modified)
-                                        .font(theme::regular(12.0))
-                                        .color(theme::text_muted()),
-                                );
-                            });
-
-                            let response = row.response();
-                            if response.clicked() {
-                                clicked = Some(index);
-                            }
-                            if response.double_clicked() {
-                                double_clicked = Some(index);
-                            }
-                        });
+                if rows.is_empty() {
+                    ui.vertical_centered(|ui| {
+                        ui.add_space(40.0);
+                        ui.label(
+                            egui::RichText::new("빈 폴더")
+                                .font(theme::regular(13.0))
+                                .color(theme::text_muted()),
+                        );
                     });
+                } else {
+                    let mut clicked_entry = None;
+                    let mut clicked_folder_row = None;
+                    let mut enter_folder = None;
+                    let mut open_image = None;
 
-                if let Some(index) = clicked {
-                    self.selected = Some(index);
-                }
-                if let Some(index) = double_clicked {
-                    self.selected = Some(index);
-                    let ctx = ui.ctx().clone();
-                    self.open_viewer(index, &ctx);
+                    TableBuilder::new(ui)
+                        .striped(false)
+                        .resizable(false)
+                        .sense(egui::Sense::click())
+                        .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+                        .column(Column::remainder().at_least(220.0))
+                        .column(Column::exact(90.0))
+                        .column(Column::exact(90.0))
+                        .column(Column::exact(110.0))
+                        .header(26.0, |mut header| {
+                            header.col(|ui| {
+                                ui.label(theme::strong("이름", 13.0));
+                            });
+                            header.col(|ui| {
+                                ui.label(theme::strong("크기", 13.0));
+                            });
+                            header.col(|ui| {
+                                ui.label(theme::strong("압축 크기", 13.0));
+                            });
+                            header.col(|ui| {
+                                ui.label(theme::strong("수정일", 13.0));
+                            });
+                        })
+                        .body(|body| {
+                            body.rows(24.0, rows.len(), |mut row| {
+                                let index = row.index();
+                                let item = &rows[index];
+                                let selected = if item.is_dir {
+                                    self.selected_folder.as_deref() == Some(item.path.as_str())
+                                } else {
+                                    self.selected == item.entry_index
+                                };
+                                row.set_selected(selected);
+
+                                row.col(|ui| {
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(item.display_name())
+                                                .font(theme::regular(13.0)),
+                                        )
+                                        .wrap_mode(egui::TextWrapMode::Truncate),
+                                    );
+                                });
+                                row.col(|ui| {
+                                    ui.label(
+                                        egui::RichText::new(item.size_text())
+                                            .font(theme::regular(13.0)),
+                                    );
+                                });
+                                row.col(|ui| {
+                                    ui.label(
+                                        egui::RichText::new(item.compressed_text())
+                                            .font(theme::regular(13.0)),
+                                    );
+                                });
+                                row.col(|ui| {
+                                    ui.label(
+                                        egui::RichText::new(&item.modified)
+                                            .font(theme::regular(12.0))
+                                            .color(theme::text_muted()),
+                                    );
+                                });
+
+                                let response = row.response();
+                                if response.clicked() {
+                                    if item.is_dir {
+                                        clicked_folder_row = Some(item.path.clone());
+                                    } else {
+                                        clicked_entry = item.entry_index;
+                                    }
+                                }
+                                if response.double_clicked() {
+                                    if item.is_dir {
+                                        enter_folder = Some(item.path.clone());
+                                    } else if item.entry_index.is_some()
+                                        && viewer::is_image_name(&item.name)
+                                    {
+                                        open_image = item.entry_index;
+                                    }
+                                }
+                            });
+                        });
+
+                    if let Some(index) = clicked_entry {
+                        self.selected = Some(index);
+                        self.selected_folder = None;
+                    }
+                    if let Some(folder) = clicked_folder_row {
+                        self.selected = None;
+                        self.selected_folder = Some(folder);
+                    }
+                    if let Some(folder) = enter_folder {
+                        self.navigate_to(folder);
+                    }
+                    if let Some(index) = open_image {
+                        self.selected = Some(index);
+                        self.selected_folder = None;
+                        let ctx = ui.ctx().clone();
+                        self.open_viewer(index, &ctx);
+                    }
                 }
             });
 
@@ -1547,6 +1806,62 @@ fn theme_label(mode: ThemeMode) -> &'static str {
     match mode {
         ThemeMode::Light => "라이트",
         ThemeMode::Dark => "다크",
+    }
+}
+
+fn draw_folder_tree(
+    ui: &mut egui::Ui,
+    node: &browse::FolderNode,
+    root_label: &str,
+    expanded: &mut HashSet<String>,
+    current: &str,
+    clicked: &mut Option<String>,
+) {
+    if node.path.is_empty() {
+        if ui
+            .selectable_label(current.is_empty(), root_label)
+            .clicked()
+        {
+            *clicked = Some(String::new());
+        }
+        for child in &node.children {
+            draw_folder_tree(ui, child, root_label, expanded, current, clicked);
+        }
+        return;
+    }
+
+    let has_children = !node.children.is_empty();
+    let open = expanded.contains(&node.path);
+    ui.horizontal(|ui| {
+        let arrow = if has_children {
+            if open { "▾" } else { "▸" }
+        } else {
+            " "
+        };
+        if ui
+            .add_enabled(has_children, egui::Button::new(arrow).frame(false).small())
+            .clicked()
+        {
+            if open {
+                expanded.remove(&node.path);
+            } else {
+                expanded.insert(node.path.clone());
+            }
+        }
+        if ui
+            .selectable_label(current == node.path, &node.name)
+            .clicked()
+        {
+            *clicked = Some(node.path.clone());
+        }
+    });
+
+    if has_children && open {
+        ui.indent(node.path.as_str(), |ui| {
+            for child in &node.children {
+                draw_folder_tree(ui, child, root_label, expanded, current, clicked);
+            }
+        });
     }
 }
 

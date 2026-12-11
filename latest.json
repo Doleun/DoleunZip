@@ -1,6 +1,6 @@
 {
-    "version":  "0.2.2",
-    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.2.2/DoleunZip-0.2.2-setup.exe?v=3bfc3aba",
-    "sha256":  "3bfc3aba3928d07d73bf402468ea566666398c81b756981e930317043e5d566b",
-    "notes":  "업데이트 확인 성공 직후 실패로 표시되던 문제 수정"
+    "version":  "0.3.0",
+    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.3.0/DoleunZip-0.3.0-setup.exe?v=c97b0402",
+    "sha256":  "c97b040204823d43b557e4f6d69f77176ea0e5c6e8915f69236f14b84b0b64a8",
+    "notes":  "폴더 트리·자연 정렬·메뉴 바·행 간격 개선"
 }

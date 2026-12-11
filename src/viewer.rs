@@ -44,12 +44,7 @@ pub fn image_entries(entries: &[Entry]) -> Vec<ImageEntry> {
         })
         .collect();
 
-    images.sort_by(|a, b| {
-        a.name
-            .to_lowercase()
-            .cmp(&b.name.to_lowercase())
-            .then_with(|| a.name.cmp(&b.name))
-    });
+    images.sort_by(|a, b| crate::util::natural_cmp(&a.name, &b.name));
     images
 }
 

@@ -2,6 +2,7 @@
 
 mod app;
 mod archive;
+mod browse;
 mod settings;
 mod shell;
 mod theme;
