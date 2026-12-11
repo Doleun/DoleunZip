@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Notes = "업데이트 확인·알림·원클릭 설치"
 )
 
@@ -46,4 +46,4 @@ Write-Host "  sha256 : $hash"
 Write-Host ""
 Write-Host "다음 순서:"
 Write-Host "  1. latest.json을 커밋·push"
-Write-Host "  2. gh release create v$version `"$setup`" `"dist\latest.json`" --title `"DoleunZip $version`""
+Write-Host ('  2. gh release create v{0} "{1}" "dist\latest.json" --title "DoleunZip {0}"' -f $version, $setup)

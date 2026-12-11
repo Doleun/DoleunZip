@@ -97,3 +97,13 @@
   - 앱에 GitHub 토큰 내장 — 유출 위험이 있어 쓰지 않는다.
   - 백그라운드 자동 설치 — 사용자가 확인하지 않는 설치는 하지 않는다.
 - 영향: 소스·커밋 기록·문서·스크린샷·작성자 이메일이 공개된다. 업데이트는 사용자가 `지금 업데이트`를 눌러야 설치된다. `latest.json`의 URL은 GitHub Releases 자산만 허용한다.
+
+### 2026-12-12 — "폴더명으로 압축" 우클릭 위치
+
+- 결정: 정적 verb를 `AllFileSystemObjects\shell\DoleunZip.CompressNow`에 등록하고 `AppliesTo = System.Kind:=folder`로 폴더에서만 보이게 한다. `Directory\shell` 등록은 제거한다.
+- 이유: 이 PC의 탐색기에서 `Directory\shell` 항목이 표시되지 않았고, 같은 명령이 이미 표시되는 `AllFileSystemObjects\shell`이 확실한 위치였다. `AppliesTo`로 폴더 전용 동작을 유지한다.
+- 버린 대안:
+  - `Directory\shell` 유지 — 메뉴가 보이지 않아 기능을 쓸 수 없다.
+  - `Directory\Background\shell` — 빈 배경용이라 현재 폴더를 압축하는 다른 동작이 필요하다.
+  - `Folder\shell` — 표시 여부를 확인하지 못했다.
+- 영향: 폴더 우클릭(Windows 11은 "더 많은 옵션 보기")에 "폴더명으로 압축"이 나타난다. 일반 파일에는 나타나지 않는다. 등록/해제는 설정의 우클릭 메뉴 토글을 따른다.

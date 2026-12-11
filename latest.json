@@ -1,6 +1,6 @@
 {
-    "version":  "0.4.0",
-    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.4.0/DoleunZip-0.4.0-setup.exe?v=64703503",
-    "sha256":  "64703503dedb53b9f620fdb464e697456a615bb1237c010a89736077b6ae26f2",
-    "notes":  "우클릭 폴더명으로 압축 추가"
+    "version": "0.4.1",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.1/DoleunZip-0.4.1-setup.exe?v=f7e51340",
+    "sha256": "f7e513400aea7bb6ce805a3dbb75fb6ca3a143a90019132475ca8c3dc2fe8768",
+    "notes": "0.4.1: '폴더명으로 압축' 메뉴를 폴더에서 표시하도록 수정"
 }

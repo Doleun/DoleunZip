@@ -2,6 +2,15 @@
 
 모든 주요 변경을 기록한다. 날짜는 `YYYY-MM-DD`.
 
+## [0.4.1] - 2026-12-12
+
+### Fixed
+
+- "폴더명으로 압축" 메뉴가 탐색기에 보이지 않던 문제
+  - `Directory\shell` 대신 이미 표시가 확인된 `AllFileSystemObjects\shell`에 등록.
+  - `AppliesTo = System.Kind:=folder`로 폴더에서만 보이게 제한.
+  - 이전 `Directory\shell` 키는 등록 시 자동 제거.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

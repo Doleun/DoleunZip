@@ -14,6 +14,22 @@
 
 ## 해결된 이슈
 
+### ISSUE-003: 0.4.0 "폴더명으로 압축" 메뉴가 탐색기에 보이지 않음
+
+- **상태**: 🟢 RESOLVED (2026-12-12)
+- **원인**:
+  - `Directory\shell`에 등록했지만 이 PC의 탐색기 메뉴에 표시되지 않았다.
+  - 같은 명령이 `HKCU\Software\Classes\Directory\shell\DoleunZip.CompressNow`에 정상 등록되어 있었고,
+    `ShellExecute`로 직접 실행하면 ZIP은 만들어졌다.
+- **해결**:
+  - 0.4.1: 이미 표시가 확인된 `AllFileSystemObjects\shell`로 옮김.
+  - `AppliesTo = System.Kind:=folder`로 폴더에서만 보이게 제한.
+  - 등록 시 이전 `Directory\shell` 키를 자동 제거.
+- **검증**:
+  - 설치본 0.4.1에서 폴더 우클릭 verb 목록에 "폴더명으로 압축"이 나타남.
+  - 같은 목록에서 일반 파일에는 나타나지 않음.
+  - verb 실행 → 앱 창/프로세스 없이 `<폴더명>.zip` 생성.
+
 ### ISSUE-002: 여러 파일 선택 후 압축 시 창이 여러 개 뜨고 압축이 안 됨
 
 - **상태**: 🟢 RESOLVED (2026-12-12)

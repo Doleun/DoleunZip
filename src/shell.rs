@@ -6,13 +6,17 @@ use winreg::enums::HKEY_CURRENT_USER;
 const ZIP_VERB: &str = r"Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract";
 const SEVENZ_VERB: &str = r"Software\Classes\SystemFileAssociations\.7z\shell\DoleunZip.Extract";
 const COMPRESS_VERB: &str = r"Software\Classes\AllFileSystemObjects\shell\DoleunZip.Compress";
-const COMPRESS_NOW_VERB: &str = r"Software\Classes\Directory\shell\DoleunZip.CompressNow";
+const COMPRESS_NOW_VERB: &str =
+    r"Software\Classes\AllFileSystemObjects\shell\DoleunZip.CompressNow";
+const COMPRESS_NOW_LEGACY: &str =
+    r"Software\Classes\Directory\shell\DoleunZip.CompressNow";
 const ZIP_EXT: &str = r"Software\Classes\.zip";
 const ZIP_PROGID: &str = "DoleunZip.zip";
 const ZIP_CLASS: &str = r"Software\Classes\DoleunZip.zip";
 const ZIP_APP: &str = r"Software\Classes\Applications\doleunzip.exe";
 
 pub fn register_all(exe: &Path) -> Result<(), String> {
+    let _ = unregister_key(COMPRESS_NOW_LEGACY);
     register_extract(ZIP_VERB, exe)?;
     register_extract(SEVENZ_VERB, exe)?;
     register_compress(exe)?;
@@ -23,7 +27,8 @@ pub fn unregister_all() -> Result<(), String> {
     unregister_key(ZIP_VERB)?;
     unregister_key(SEVENZ_VERB)?;
     unregister_key(COMPRESS_VERB)?;
-    unregister_key(COMPRESS_NOW_VERB)
+    unregister_key(COMPRESS_NOW_VERB)?;
+    unregister_key(COMPRESS_NOW_LEGACY)
 }
 
 pub fn register_zip_association(exe: &Path) -> Result<(), String> {
@@ -182,6 +187,8 @@ pub fn register_compress_now(exe: &Path) -> Result<(), String> {
         .map_err(|error| format!("폴더명 압축 메뉴 아이콘을 쓰지 못했습니다: {error}"))?;
     key.set_value("MultiSelectModel", &"Player")
         .map_err(|error| format!("다중 선택 설정을 쓰지 못했습니다: {error}"))?;
+    key.set_value("AppliesTo", &"System.Kind:=folder")
+        .map_err(|error| format!("폴더 전용 조건을 쓰지 못했습니다: {error}"))?;
 
     let (command_key, _) = key
         .create_subkey("command")
