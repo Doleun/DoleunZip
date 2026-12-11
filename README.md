@@ -33,7 +33,7 @@ cargo build --release
 
 - 결과물: `target/release/doleunzip.exe`
 - Pretendard 폰트는 `assets/fonts/`에 포함되어 있다.
-- 7z 풀기 지원, RAR은 1차 제외다.
+- 7z 풀기와 이미지 뷰어를 지원한다. RAR은 1차 제외다.
 
 ## 문서
 

@@ -17,6 +17,14 @@ pub fn list_with_password(path: &Path, password: Option<&str>) -> Result<Vec<Ent
     }
 }
 
+pub fn read_entries(
+    archive: &Path,
+    targets: &[(usize, usize)],
+    password: Option<&str>,
+) -> Vec<(usize, Result<Vec<u8>, String>)> {
+    zip_archive::read_entries(archive, targets, password)
+}
+
 pub fn start_extract(
     archive: PathBuf,
     destination: PathBuf,

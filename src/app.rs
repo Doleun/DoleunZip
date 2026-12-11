@@ -8,7 +8,7 @@ use egui_extras::{Column, TableBuilder};
 
 use crate::archive::{self, CompressOptions, CompressionLevel, Entry, Event, ZipTask};
 use crate::settings::Settings;
-use crate::{shell, theme, util};
+use crate::{shell, theme, util, viewer};
 
 enum TaskKind {
     Extract {
@@ -75,6 +75,7 @@ impl Default for RenameDialog {
 enum ExtractScope {
     All,
     Selected(Vec<usize>),
+    ViewImage(usize),
 }
 
 #[derive(Default)]
@@ -101,6 +102,8 @@ pub struct App {
     rename: RenameDialog,
     password: PasswordDialog,
     archive_password: Option<String>,
+    viewer: Option<viewer::Viewer>,
+    viewer_focus: bool,
     delete_confirm: bool,
 }
 
@@ -138,6 +141,8 @@ impl App {
             rename: RenameDialog::default(),
             password: PasswordDialog::default(),
             archive_password: None,
+            viewer: None,
+            viewer_focus: false,
             delete_confirm: false,
         };
 
@@ -172,6 +177,8 @@ impl App {
     }
 
     fn open_archive_with_password(&mut self, path: &Path, password: Option<&str>) {
+        self.viewer = None;
+        self.viewer_focus = false;
         let extension = path
             .extension()
             .and_then(|extension| extension.to_str())
@@ -232,6 +239,8 @@ impl App {
     }
 
     fn refresh_archive(&mut self) {
+        self.viewer = None;
+        self.viewer_focus = false;
         let Some(path) = self.archive.clone() else {
             return;
         };
@@ -320,6 +329,75 @@ impl App {
         });
         self.status.clear();
         self.error = None;
+    }
+
+    fn open_viewer(&mut self, entry_index: usize, ctx: &egui::Context) {
+        let Some(path) = self.archive.clone() else {
+            return;
+        };
+
+        let images = viewer::image_entries(&self.entries);
+        if images.is_empty() {
+            self.error = Some("이 압축 파일에는 이미지가 없습니다.".to_string());
+            return;
+        }
+        let Some(position) = images
+            .iter()
+            .position(|image| image.entry_index == entry_index)
+        else {
+            return;
+        };
+
+        let needs_password = self
+            .entries
+            .get(entry_index)
+            .is_some_and(|entry| entry.encrypted)
+            && self.archive_password.is_none();
+        if needs_password {
+            self.password = PasswordDialog {
+                open: true,
+                password: String::new(),
+                error: None,
+                scope: Some(ExtractScope::ViewImage(entry_index)),
+                open_path: None,
+            };
+            return;
+        }
+
+        self.viewer = Some(viewer::Viewer::new(
+            path,
+            self.archive_password.clone(),
+            images,
+            position,
+        ));
+        self.viewer_focus = true;
+        ctx.request_repaint();
+    }
+
+    fn show_viewer(&mut self, ui: &egui::Ui) {
+        let active = self.viewer_focus;
+        self.viewer_focus = false;
+
+        let Some(viewer) = self.viewer.as_mut() else {
+            return;
+        };
+
+        let mut builder = egui::ViewportBuilder::default()
+            .with_title(viewer.title())
+            .with_inner_size([960.0, 720.0])
+            .with_min_inner_size([420.0, 320.0]);
+        if active {
+            builder = builder.with_active(true);
+        }
+        let mut close = false;
+        ui.ctx()
+            .show_viewport_immediate(viewer::viewport_id(), builder, |ui, _class| {
+                close = viewer.ui(ui);
+            });
+
+        if close {
+            self.viewer = None;
+        }
     }
 
     fn selected_indices(&self) -> Option<Vec<usize>> {
@@ -788,9 +866,11 @@ impl App {
                 }
 
                 let mut clicked = None;
+                let mut double_clicked = None;
                 TableBuilder::new(ui)
                     .striped(false)
                     .resizable(false)
+                    .sense(egui::Sense::click())
                     .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
                     .column(Column::remainder().at_least(220.0))
                     .column(Column::exact(90.0))
@@ -854,14 +934,23 @@ impl App {
                                 );
                             });
 
-                            if row.response().clicked() {
+                            let response = row.response();
+                            if response.clicked() {
                                 clicked = Some(index);
+                            }
+                            if response.double_clicked() {
+                                double_clicked = Some(index);
                             }
                         });
                     });
 
                 if let Some(index) = clicked {
                     self.selected = Some(index);
+                }
+                if let Some(index) = double_clicked {
+                    self.selected = Some(index);
+                    let ctx = ui.ctx().clone();
+                    self.open_viewer(index, &ctx);
                 }
             });
 
@@ -1041,7 +1130,8 @@ impl App {
         let mut open = self.password.open;
         let mut apply = false;
         let mut cancel = false;
-        let opening = self.password.open_path.is_some();
+        let opening = self.password.open_path.is_some()
+            || matches!(&self.password.scope, Some(ExtractScope::ViewImage(_)));
 
         egui::Window::new("암호 입력")
             .collapsible(false)
@@ -1101,11 +1191,16 @@ impl App {
             } else if let Some(scope) = self.password.scope.take() {
                 let password = self.password.password.clone();
                 self.password = PasswordDialog::default();
-                let selected = match scope {
-                    ExtractScope::All => None,
-                    ExtractScope::Selected(indices) => Some(indices),
-                };
-                self.start_extract_with(selected, Some(password));
+                match scope {
+                    ExtractScope::All => self.start_extract_with(None, Some(password)),
+                    ExtractScope::Selected(indices) => {
+                        self.start_extract_with(Some(indices), Some(password))
+                    }
+                    ExtractScope::ViewImage(entry_index) => {
+                        self.archive_password = Some(password);
+                        self.open_viewer(entry_index, ctx);
+                    }
+                }
             }
         }
     }
@@ -1295,6 +1390,7 @@ impl eframe::App for App {
         self.rename_window(&ctx);
         self.delete_window(&ctx);
         self.settings_window(&ctx);
+        self.show_viewer(ui);
     }
 }
 

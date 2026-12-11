@@ -46,6 +46,66 @@ pub fn list(path: &Path) -> Result<Vec<Entry>, String> {
     result
 }
 
+/// Reads several files from a ZIP in one pass, opening split archives only once.
+pub fn read_entries(
+    path: &Path,
+    targets: &[(usize, usize)],
+    password: Option<&str>,
+) -> Vec<(usize, Result<Vec<u8>, String>)> {
+    let (prepared, temp) = match prepare_archive(path) {
+        Ok(prepared) => prepared,
+        Err(error) => {
+            return targets
+                .iter()
+                .map(|(position, _)| (*position, Err(error.clone())))
+                .collect();
+        }
+    };
+
+    let opened = fs::File::open(&prepared)
+        .map_err(|error| format!("ZIP 파일을 열지 못했습니다: {error}"))
+        .and_then(|file| {
+            zip::ZipArchive::new(file).map_err(|error| format!("ZIP을 읽지 못했습니다: {error}"))
+        });
+
+    let results = match opened {
+        Ok(mut archive) => targets
+            .iter()
+            .map(|(position, index)| (*position, read_entry_in(&mut archive, *index, password)))
+            .collect(),
+        Err(error) => targets
+            .iter()
+            .map(|(position, _)| (*position, Err(error.clone())))
+            .collect(),
+    };
+
+    if let Some(temp) = temp {
+        let _ = fs::remove_file(temp);
+    }
+    results
+}
+
+fn read_entry_in(
+    archive: &mut zip::ZipArchive<fs::File>,
+    index: usize,
+    password: Option<&str>,
+) -> Result<Vec<u8>, String> {
+    let mut entry = match password {
+        Some(password) => archive
+            .by_index_decrypt(index, password.as_bytes())
+            .map_err(|error| format!("암호를 확인하지 못했습니다: {error}"))?,
+        None => archive
+            .by_index(index)
+            .map_err(|error| format!("ZIP 항목을 읽지 못했습니다: {error}"))?,
+    };
+
+    let mut buffer = Vec::with_capacity(entry.size().min(32 * 1024 * 1024) as usize);
+    entry
+        .read_to_end(&mut buffer)
+        .map_err(|error| format!("ZIP 데이터를 읽지 못했습니다: {error}"))?;
+    Ok(buffer)
+}
+
 fn list_prepared(path: &Path) -> Result<Vec<Entry>, String> {
     let file =
         fs::File::open(path).map_err(|error| format!("ZIP 파일을 열지 못했습니다: {error}"))?;

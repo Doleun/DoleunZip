@@ -6,6 +6,7 @@ mod settings;
 mod shell;
 mod theme;
 mod util;
+mod viewer;
 
 use std::path::PathBuf;
 
