@@ -8,38 +8,28 @@
 
 ## 열린 이슈
 
-### ISSUE-001: 업데이트·재실행 후 테마·파일 연결·우클릭 메뉴 설정이 풀림
-
-- **상태**: 🔴 OPEN
-- **관련**: `src/settings.rs`, `src/app.rs`, `src/shell.rs`, `src/theme.rs`, `installer/DoleunZip.iss`
-- **발견**: 2026-12-12, 사용자 보고
-- **상황**:
-  - 앱을 업데이트한 뒤, 또는 앱을 실행할 때마다 설정이 초기화된다.
-  - 다크 모드, `.zip` 파일 연결, 탐색기 우클릭 메뉴가 모두 꺼진 상태가 된다.
-  - 현재 `%APPDATA%\DoleunZip\settings.json` 값:
-    `"theme": "light"`, `"shell_menu": false`, `"zip_association": false`
-- **기대**:
-  - 업데이트·재실행 후에도 사용자가 켠 테마·연결·우클릭 메뉴가 유지된다.
-  - 설정이 바뀌어야 한다면 사용자가 알 수 있어야 한다.
-- **메모**:
-  - 앱은 시작 시 `shell_menu=false`면 HKCU 우클릭 메뉴를 지우고,
-    `zip_association=false`면 `.zip` 연결을 지운다. 설정이 false로 저장되면 실제로 풀린다.
-  - **테스트 흔적**: 2026-12-12 검증 과정에서 `settings.json`을
-    `light/false/false`로 직접 덮어쓴 명령이 여러 번 있었다.
-    앱 자체의 저장·로드 문제인지, 테스트 스크립트가 덮어쓴 것인지 분리 확인이 필요하다.
-  - 재현 절차: 설정에서 다크/연결/우클릭 켜기 → 앱 종료 → 재실행 또는 업데이트 → 설정 확인.
-  - **아직 수정하지 않음.**
+없음.
 
 ---
 
 ## 해결된 이슈
 
-### ISSUE-000: <제목>
+### ISSUE-001: 업데이트·재실행 후 테마·파일 연결·우클릭 메뉴 설정이 풀림
 
-- **상태**: 🟢 RESOLVED (YYYY-MM-DD)
+- **상태**: 🟢 RESOLVED (2026-12-12)
 - **원인**:
+  - 검증 스크립트가 실제 `%APPDATA%\DoleunZip\settings.json`을 `light/false/false`로 덮어썼다.
+  - 앱은 시작 시 `shell_menu=false`/`zip_association=false`를 보고 HKCU 등록을 지웠기 때문에,
+    설정 파일이 한 번 false가 되면 실제 연결·우클릭 메뉴까지 사라졌다.
 - **해결**:
+  - 테스트는 `DOLEUNZIP_SETTINGS_DIR`로 설정 폴더를 분리한다.
+  - 설정이 false여도 앱 시작 시 HKCU를 임의로 지우지 않는다. (설정 화면에서 끌 때만 해제)
+  - `settings.json` 저장을 임시 파일 + `.bak` 백업으로 바꿔 손상 시 복구한다.
 - **검증**:
+  - `dark/true/true` 설정 → 0.3.0 → 0.3.1 업데이트 5초 → 설정 유지.
+  - 설치된 0.3.1을 두 번 재실행해도 `dark/true/true` 유지.
+  - HKCU `.zip` 연결과 우클릭 메뉴가 설치 경로 exe를 가리키는 것 확인.
+  - `.bak` 파일 생성 확인.
 
 ---
 
