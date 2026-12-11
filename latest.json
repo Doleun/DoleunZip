@@ -1,6 +1,6 @@
 {
-    "version":  "0.2.0",
-    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.2.0/DoleunZip-0.2.0-setup.exe",
-    "sha256":  "6a829d4c04c65ad7bf6ceb6e58926cf9fde202e05fb202cdde132eb1bacbb468",
-    "notes":  "업데이트 확인·알림·원클릭 설치\n공개 저장소와 GitHub Releases 사용\n아이콘·설치 파일 유지보수"
+    "version":  "0.2.1",
+    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.2.1/DoleunZip-0.2.1-setup.exe",
+    "sha256":  "4ce06b97c97ef90f3945ffbaa150326161c70ff87a37a93406019d3ccc508688",
+    "notes":  "수동 업데이트 확인 오류 수정\n네트워크 실패 재시도·오류 안내 개선"
 }

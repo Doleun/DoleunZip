@@ -96,7 +96,7 @@ fn url_allowed(url: &str) -> bool {
 
 fn agent() -> Result<ureq::Agent, String> {
     let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
+        .timeout_global(Some(Duration::from_secs(12)))
         .https_only(!test_endpoint())
         .user_agent(concat!("DoleunZip/", env!("CARGO_PKG_VERSION")))
         .build();
@@ -119,6 +119,22 @@ pub fn auto_check_available() -> bool {
 }
 
 fn fetch_manifest() -> Result<Manifest, String> {
+    let mut last_error = String::new();
+    for attempt in 0..2 {
+        match fetch_manifest_once() {
+            Ok(manifest) => return Ok(manifest),
+            Err(error) => {
+                last_error = error;
+                if attempt == 0 {
+                    thread::sleep(Duration::from_millis(400));
+                }
+            }
+        }
+    }
+    Err(last_error)
+}
+
+fn fetch_manifest_once() -> Result<Manifest, String> {
     let url = manifest_url();
     if !url.starts_with("https://") && !test_endpoint() {
         return Err("업데이트 주소가 올바르지 않습니다.".to_string());
@@ -165,11 +181,27 @@ pub enum CheckMessage {
 pub fn spawn_check(ctx: egui::Context, viewport: egui::ViewportId) -> Receiver<CheckMessage> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
-        let result = check_now();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(check_now))
+            .unwrap_or_else(|payload| {
+                Err(format!(
+                    "업데이트 확인 중 문제가 발생했습니다: {}",
+                    panic_text(&payload)
+                ))
+            });
         let _ = tx.send(CheckMessage::Done(result));
         ctx.request_repaint_of(viewport);
     });
     rx
+}
+
+fn panic_text(payload: &Box<dyn std::any::Any + Send>) -> String {
+    if let Some(text) = payload.downcast_ref::<&str>() {
+        (*text).to_string()
+    } else if let Some(text) = payload.downcast_ref::<String>() {
+        text.clone()
+    } else {
+        "알 수 없는 오류".to_string()
+    }
 }
 
 pub enum DownloadMessage {
@@ -353,7 +385,7 @@ impl UpdateController {
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => {
                         check_messages.push(CheckMessage::Done(Err(
-                            "업데이트 확인이 중단되었습니다.".to_string(),
+                            "업데이트 확인에 실패했습니다. 다시 시도해 주세요.".to_string(),
                         )));
                         break;
                     }
