@@ -4,22 +4,25 @@ use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
 
 const ZIP_VERB: &str = r"Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract";
+const SEVENZ_VERB: &str = r"Software\Classes\SystemFileAssociations\.7z\shell\DoleunZip.Extract";
 const COMPRESS_VERB: &str = r"Software\Classes\AllFileSystemObjects\shell\DoleunZip.Compress";
 
 pub fn register_all(exe: &Path) -> Result<(), String> {
-    register_zip_extract(exe)?;
+    register_extract(ZIP_VERB, exe)?;
+    register_extract(SEVENZ_VERB, exe)?;
     register_compress(exe)
 }
 
 pub fn unregister_all() -> Result<(), String> {
-    unregister_zip_extract()?;
-    unregister_compress()
+    unregister_key(ZIP_VERB)?;
+    unregister_key(SEVENZ_VERB)?;
+    unregister_key(COMPRESS_VERB)
 }
 
-pub fn register_zip_extract(exe: &Path) -> Result<(), String> {
+fn register_extract(key_path: &str, exe: &Path) -> Result<(), String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let (key, _) = hkcu
-        .create_subkey(ZIP_VERB)
+        .create_subkey(key_path)
         .map_err(|error| format!("우클릭 메뉴 키를 만들지 못했습니다: {error}"))?;
 
     key.set_value("MUIVerb", &"여기에 풀기")
@@ -64,14 +67,6 @@ pub fn register_compress(exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn unregister_zip_extract() -> Result<(), String> {
-    unregister_key(ZIP_VERB)
-}
-
-pub fn unregister_compress() -> Result<(), String> {
-    unregister_key(COMPRESS_VERB)
-}
-
 fn unregister_key(key: &str) -> Result<(), String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     match hkcu.delete_subkey_all(key) {
@@ -83,5 +78,7 @@ fn unregister_key(key: &str) -> Result<(), String> {
 
 pub fn is_registered() -> bool {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    hkcu.open_subkey(ZIP_VERB).is_ok() && hkcu.open_subkey(COMPRESS_VERB).is_ok()
+    hkcu.open_subkey(ZIP_VERB).is_ok()
+        && hkcu.open_subkey(SEVENZ_VERB).is_ok()
+        && hkcu.open_subkey(COMPRESS_VERB).is_ok()
 }

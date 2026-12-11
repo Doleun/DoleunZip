@@ -11,8 +11,13 @@ use crate::settings::Settings;
 use crate::{shell, theme, util};
 
 enum TaskKind {
-    Extract { dest: PathBuf },
-    Compress { dest: PathBuf },
+    Extract {
+        dest: PathBuf,
+        selected: Option<Vec<usize>>,
+    },
+    Compress {
+        dest: PathBuf,
+    },
 }
 
 struct TaskState {
@@ -78,6 +83,7 @@ struct PasswordDialog {
     password: String,
     error: Option<String>,
     scope: Option<ExtractScope>,
+    open_path: Option<PathBuf>,
 }
 
 pub struct App {
@@ -94,6 +100,7 @@ pub struct App {
     compress: CompressDialog,
     rename: RenameDialog,
     password: PasswordDialog,
+    archive_password: Option<String>,
     delete_confirm: bool,
 }
 
@@ -130,6 +137,7 @@ impl App {
             compress: CompressDialog::default(),
             rename: RenameDialog::default(),
             password: PasswordDialog::default(),
+            archive_password: None,
             delete_confirm: false,
         };
 
@@ -150,8 +158,8 @@ impl App {
 
     fn open_dialog(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("ZIP 파일 열기")
-            .add_filter("ZIP", &["zip", "001"])
+            .set_title("압축 파일 열기")
+            .add_filter("압축 파일", &["zip", "001", "7z"])
             .pick_file()
         else {
             return;
@@ -160,6 +168,10 @@ impl App {
     }
 
     fn open_archive(&mut self, path: &Path) {
+        self.open_archive_with_password(path, None);
+    }
+
+    fn open_archive_with_password(&mut self, path: &Path, password: Option<&str>) {
         let extension = path
             .extension()
             .and_then(|extension| extension.to_str())
@@ -172,12 +184,12 @@ impl App {
             .to_ascii_lowercase();
         let is_split = extension == "001" && file_name.ends_with(".zip.001");
 
-        if extension != "zip" && !is_split {
+        if extension != "zip" && extension != "7z" && !is_split {
             self.archive = None;
             self.entries.clear();
             self.selected = None;
+            self.archive_password = None;
             self.error = Some(match extension.as_str() {
-                "7z" => "7z은 다음 단계(M4)에서 지원합니다.".to_string(),
                 "rar" => "RAR은 1차에서 지원하지 않습니다.".to_string(),
                 "" => "확장자가 없는 파일은 열 수 없습니다.".to_string(),
                 other => format!(".{other} 형식은 지원하지 않습니다."),
@@ -185,19 +197,36 @@ impl App {
             return;
         }
 
-        match archive::list(path) {
+        match archive::list_with_password(path, password) {
             Ok(entries) => {
                 self.archive = Some(path.to_path_buf());
                 self.entries = entries;
                 self.selected = None;
+                self.archive_password = password.map(str::to_string);
                 self.status.clear();
                 self.error = None;
+                self.password = PasswordDialog::default();
             }
             Err(error) => {
                 self.archive = None;
                 self.entries.clear();
                 self.selected = None;
-                self.error = Some(error);
+                self.archive_password = None;
+                if is_password_error(&error) {
+                    self.password = PasswordDialog {
+                        open: true,
+                        password: String::new(),
+                        error: if password.is_some() {
+                            Some(error)
+                        } else {
+                            None
+                        },
+                        scope: None,
+                        open_path: Some(path.to_path_buf()),
+                    };
+                } else {
+                    self.error = Some(error);
+                }
             }
         }
     }
@@ -206,7 +235,8 @@ impl App {
         let Some(path) = self.archive.clone() else {
             return;
         };
-        match archive::list(&path) {
+        let password = self.archive_password.clone();
+        match archive::list_with_password(&path, password.as_deref()) {
             Ok(entries) => {
                 self.entries = entries;
                 self.selected = None;
@@ -243,7 +273,8 @@ impl App {
             None => self.entries.iter().any(|entry| entry.encrypted),
         };
 
-        if needs_password {
+        let password = self.archive_password.clone();
+        if needs_password && password.is_none() {
             let scope = match selected {
                 Some(indices) => ExtractScope::Selected(indices),
                 None => ExtractScope::All,
@@ -253,11 +284,12 @@ impl App {
                 password: String::new(),
                 error: None,
                 scope: Some(scope),
+                open_path: None,
             };
             return;
         }
 
-        self.start_extract_with(selected, None);
+        self.start_extract_with(selected, password);
     }
 
     fn start_extract_with(&mut self, selected: Option<Vec<usize>>, password: Option<String>) {
@@ -269,10 +301,21 @@ impl App {
         };
 
         let destination = util::unique_extract_dir(path);
-        let task = archive::start_extract(path.clone(), destination.clone(), selected, password);
+        if password.is_some() {
+            self.archive_password = password.clone();
+        }
+        let task = archive::start_extract(
+            path.clone(),
+            destination.clone(),
+            selected.clone(),
+            password,
+        );
         self.task = Some(TaskState {
             task,
-            kind: TaskKind::Extract { dest: destination },
+            kind: TaskKind::Extract {
+                dest: destination,
+                selected,
+            },
             progress: 0,
         });
         self.status.clear();
@@ -283,14 +326,11 @@ impl App {
         let selected = self.selected?;
         let entry = self.entries.get(selected)?;
         if entry.is_dir {
-            let prefix = format!("{}/", entry.name.trim_end_matches('/'));
             Some(
                 self.entries
                     .iter()
                     .enumerate()
-                    .filter(|(_, candidate)| {
-                        candidate.name == entry.name || candidate.name.starts_with(&prefix)
-                    })
+                    .filter(|(_, candidate)| entry.contains_path(&candidate.name))
                     .map(|(index, _)| index)
                     .collect(),
             )
@@ -382,6 +422,9 @@ impl App {
         };
 
         self.open_archive(&path);
+        if self.password.open {
+            return;
+        }
         if self.archive.is_some() {
             self.start_extract(false);
         } else if self.auto_mode {
@@ -411,7 +454,7 @@ impl App {
                     }
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => {
-                        done = Some(Err("ZIP 작업과의 연결이 끊겼습니다.".to_string()));
+                        done = Some(Err("압축 작업과의 연결이 끊겼습니다.".to_string()));
                         break;
                     }
                 }
@@ -423,7 +466,7 @@ impl App {
             if let Some(task) = self.task.take() {
                 match result {
                     Ok(()) => match &task.kind {
-                        TaskKind::Extract { dest } => {
+                        TaskKind::Extract { dest, .. } => {
                             self.status = format!("풀기 완료: {}", dest.display());
                             self.error = None;
                             if self.auto_mode {
@@ -445,9 +488,29 @@ impl App {
                     Err(error) => {
                         cleanup_task(&task.kind);
                         self.status.clear();
-                        self.error = Some(error);
-                        if self.auto_mode {
-                            self.start_next_auto();
+                        let password_failed = matches!(&task.kind, TaskKind::Extract { .. })
+                            && is_password_error(&error);
+                        if password_failed && self.archive.is_some() {
+                            let scope = match &task.kind {
+                                TaskKind::Extract {
+                                    selected: Some(indices),
+                                    ..
+                                } => ExtractScope::Selected(indices.clone()),
+                                _ => ExtractScope::All,
+                            };
+                            self.archive_password = None;
+                            self.password = PasswordDialog {
+                                open: true,
+                                password: String::new(),
+                                error: Some(error),
+                                scope: Some(scope),
+                                open_path: None,
+                            };
+                        } else {
+                            self.error = Some(error);
+                            if self.auto_mode {
+                                self.start_next_auto();
+                            }
                         }
                     }
                 }
@@ -772,11 +835,14 @@ impl App {
                             });
                             row.col(|ui| {
                                 if !entry.is_dir {
+                                    let compressed = if entry.compressed_size == 0 && entry.size > 0
+                                    {
+                                        "-".to_string()
+                                    } else {
+                                        util::format_size(entry.compressed_size)
+                                    };
                                     ui.label(
-                                        egui::RichText::new(util::format_size(
-                                            entry.compressed_size,
-                                        ))
-                                        .font(theme::regular(13.0)),
+                                        egui::RichText::new(compressed).font(theme::regular(13.0)),
                                     );
                                 }
                             });
@@ -808,10 +874,10 @@ impl App {
         let mut open_clicked = false;
         ui.vertical_centered(|ui| {
             ui.add_space(90.0);
-            ui.label(theme::strong("ZIP 파일을 열어 주세요", 22.0));
+            ui.label(theme::strong("ZIP 또는 7z 파일을 열어 주세요", 22.0));
             ui.add_space(6.0);
             ui.label(
-                egui::RichText::new("7z은 다음 단계에서 지원합니다")
+                egui::RichText::new("풀기는 이 창에서, 압축은 탐색기 우클릭으로")
                     .font(theme::regular(13.0))
                     .color(theme::TEXT_MUTED),
             );
@@ -975,6 +1041,7 @@ impl App {
         let mut open = self.password.open;
         let mut apply = false;
         let mut cancel = false;
+        let opening = self.password.open_path.is_some();
 
         egui::Window::new("암호 입력")
             .collapsible(false)
@@ -982,7 +1049,11 @@ impl App {
             .default_width(420.0)
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.label("암호가 걸린 ZIP입니다. 암호를 입력해 주세요.");
+                if opening {
+                    ui.label("암호가 걸린 7z입니다. 암호를 입력해 주세요.");
+                } else {
+                    ui.label("암호가 걸린 압축 파일입니다. 암호를 입력해 주세요.");
+                }
                 ui.add(
                     egui::TextEdit::singleline(&mut self.password.password)
                         .password(true)
@@ -998,7 +1069,10 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .add(egui::Button::new("풀기").min_size(egui::vec2(72.0, 40.0)))
+                            .add(
+                                egui::Button::new(if opening { "열기" } else { "풀기" })
+                                    .min_size(egui::vec2(72.0, 40.0)),
+                            )
                             .clicked()
                         {
                             apply = true;
@@ -1017,6 +1091,13 @@ impl App {
         if apply {
             if self.password.password.is_empty() {
                 self.password.error = Some("암호를 입력해 주세요.".to_string());
+            } else if let Some(path) = self.password.open_path.clone() {
+                let password = self.password.password.clone();
+                self.password = PasswordDialog::default();
+                self.open_archive_with_password(&path, Some(&password));
+                if self.auto_mode && self.archive.is_some() && !self.password.open {
+                    self.start_extract(false);
+                }
             } else if let Some(scope) = self.password.scope.take() {
                 let password = self.password.password.clone();
                 self.password = PasswordDialog::default();
@@ -1217,6 +1298,10 @@ impl eframe::App for App {
     }
 }
 
+fn is_password_error(error: &str) -> bool {
+    error.contains("암호") || error.to_ascii_lowercase().contains("password")
+}
+
 fn first_archive_part(dest: &Path) -> PathBuf {
     let part = PathBuf::from(format!("{}.001", dest.display()));
     if part.is_file() {
@@ -1228,7 +1313,7 @@ fn first_archive_part(dest: &Path) -> PathBuf {
 
 fn cleanup_task(kind: &TaskKind) {
     match kind {
-        TaskKind::Extract { dest } => {
+        TaskKind::Extract { dest, .. } => {
             let _ = std::fs::remove_dir_all(dest);
         }
         TaskKind::Compress { dest } => remove_archive_parts(dest),

@@ -25,6 +25,10 @@ impl ZipTask {
     pub fn cancel(&self) {
         self.cancel.store(true, Ordering::SeqCst);
     }
+
+    pub(crate) fn from_parts(rx: Receiver<Event>, cancel: Arc<AtomicBool>) -> Self {
+        Self { rx, cancel }
+    }
 }
 
 impl Drop for ZipTask {

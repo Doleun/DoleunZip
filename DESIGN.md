@@ -118,7 +118,7 @@
 
 | 대상 | 키 | 명령 |
 |---|---|---|
-| ZIP/7z 우클릭 풀기 | `HKCU\Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract` | `"<exe>" --extract %*` |
+| ZIP 우클릭 풀기 | `HKCU\Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract` | `"<exe>" --extract %*` |
 | 7z 우클릭 풀기 | `...\.7z\shell\DoleunZip.Extract` | `"<exe>" --extract %*` |
 | 우클릭 압축 | `HKCU\Software\Classes\AllFileSystemObjects\shell\DoleunZip.Compress` | `"<exe>" --compress %*` |
 | .zip 연결 | `HKCU\Software\Classes\.zip` → `DoleunZip.zip` | `"<exe>" "%1"` |
