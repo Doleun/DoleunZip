@@ -14,7 +14,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let password = args.next().unwrap_or_default();
             let reader = ArchiveReader::open(&archive, Password::new(&password))?;
             let archive_info = reader.archive();
-            println!("solid={} files={}", archive_info.is_solid, archive_info.files.len());
+            println!(
+                "solid={} files={}",
+                archive_info.is_solid,
+                archive_info.files.len()
+            );
             for (index, entry) in archive_info.files.iter().enumerate() {
                 let kind = if entry.is_directory { "D" } else { "F" };
                 println!(
@@ -36,8 +40,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut reader = ArchiveReader::open(&archive, Password::new(&password))?;
             let mut count = 0usize;
             reader.for_each_entries(|entry, data| {
-                let output = safe_join(&destination, &entry.name)
-                    .map_err(sevenz_rust2::Error::from)?;
+                let output =
+                    safe_join(&destination, &entry.name).map_err(sevenz_rust2::Error::from)?;
                 if entry.is_directory {
                     fs::create_dir_all(&output)?;
                 } else {

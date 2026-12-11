@@ -26,25 +26,39 @@
 
 ## 한 줄 설명
 
-<무엇을, 누구를 위해>
+ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸는 개인용 경량 압축 프로그램.
 
 ## 스택
 
-- (예: React + Vite / Electron / Node + SQLite)
+- Rust 1.100 + `eframe`/`egui` 0.38
+- ZIP: `zip` 9.9 (AES-256·ZIP64·분할·내부 편집)
+- 7z: `sevenz-rust2` 0.27 (M4에서 UI 연결)
+- 인코딩: `encoding_rs` (CP949 ZIP 이름)
+- 레지스트리: `winreg` 0.56 (HKCU, 관리자 권한 없음)
+- 폰트: Pretendard (`assets/fonts/`, SIL OFL 1.1)
+- RAR은 1차 제외 (`BACKLOG.md`)
 
 ## 실행 방법
 
-- 설치:
-- 개발 실행:
-- 빌드:
-- 테스트:
+- 설치: Rust 1.95 이상. 별도 7-Zip 설치 불필요.
+- 개발 실행: `cargo run -- "C:\path\to\file.zip"`
+- 자동 풀기: `cargo run -- --extract "C:\path\to\file.zip"`
+- 빌드: `cargo build --release` → `target/release/doleunzip.exe`
+- 테스트: `cargo test` → 8개 통과해야 정상
 
 ## 새 PC에서 준비 (다른 컴퓨터에서 이어하기)
 
-1. `git clone <저장소>`
-2. `.env` 확인 (저장소에 포함됨. PC마다 값이 다르면 이 PC 값만 수정)
-3. 설치 명령
-4. 테스트 실행 (통과해야 정상)
+1. GitHub `https://github.com/Doleun/DoleunZip` (**private**) 권한 계정으로 로그인한다.
+2. `git clone https://github.com/Doleun/DoleunZip.git`
+3. `cd DoleunZip`
+4. Rust 1.95 이상을 설치한다. (테스트 환경: `rustc 1.100.1`, `x86_64-pc-windows-gnu`)
+   - MSVC 툴체인을 쓰면 Visual Studio Build Tools가 필요하다.
+   - 링크 오류가 나면 GNU 툴체인으로 맞춘다.
+5. `.env` 확인 (현재 비밀값 없음)
+6. `cargo test` → **8 passed** 확인
+7. `cargo run`으로 창이 뜨는지 확인한다.
+8. OpenCode로 폴더를 열고 `STATUS.md` → `PLAN.md` §7 → `BACKLOG.md` "지금" 순서로 읽는다.
+9. 허브 저장소는 `D:\Development\MainHub`(프로젝트의 형제)에 두고 `/hub-sync`를 실행한다. 경로가 다르면 먼저 확인한다.
 
 ## 이 프로젝트에서 지킬 것
 

@@ -2,13 +2,35 @@
 
 > 현재 버전: **0.1.0**
 
-<한 줄 설명.>
+ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸는 개인용 경량 압축 프로그램.
 
 ## 시작
 
 - **새 프로젝트**: `KICKOFF.md`를 순서대로
 - **이어서 작업**: `STATUS.md` → `PLAN.md`
 - **규칙**: `AGENTS.md`
+
+## 실행
+
+필요: Windows 10/11 x64, Rust 1.95 이상
+
+```bash
+# ZIP 열기
+cargo run -- "C:\path\to\file.zip"
+
+# 우클릭 풀기와 같은 자동 풀기
+cargo run -- --extract "C:\path\to\file.zip"
+
+# 테스트
+cargo test
+
+# 릴리스 빌드
+cargo build --release
+```
+
+- 결과물: `target/release/doleunzip.exe`
+- Pretendard 폰트는 `assets/fonts/`에 포함되어 있다.
+- 7z은 M4, RAR은 1차 제외다.
 
 ## 문서
 
