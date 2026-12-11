@@ -345,19 +345,22 @@ impl UpdateController {
     }
 
     pub fn poll(&mut self) {
-        let mut check_done = None;
+        let mut check_messages = Vec::new();
         if let Some(rx) = &self.check_rx {
-            match rx.try_recv() {
-                Ok(message) => check_done = Some(message),
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    check_done = Some(CheckMessage::Done(Err(
-                        "업데이트 확인이 중단되었습니다.".to_string()
-                    )));
+            loop {
+                match rx.try_recv() {
+                    Ok(message) => check_messages.push(message),
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        check_messages.push(CheckMessage::Done(Err(
+                            "업데이트 확인이 중단되었습니다.".to_string(),
+                        )));
+                        break;
+                    }
                 }
             }
         }
-        if let Some(CheckMessage::Done(result)) = check_done {
+        for CheckMessage::Done(result) in check_messages {
             self.check_rx = None;
             match result {
                 Ok(Some(manifest)) => {
@@ -380,36 +383,40 @@ impl UpdateController {
             }
         }
 
-        let mut download_message = None;
+        let mut download_messages = Vec::new();
         if let Some(rx) = &self.download_rx {
-            match rx.try_recv() {
-                Ok(message) => download_message = Some(message),
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    download_message = Some(DownloadMessage::Done(Err(
-                        "업데이트 다운로드가 중단되었습니다.".to_string(),
-                    )));
+            loop {
+                match rx.try_recv() {
+                    Ok(message) => download_messages.push(message),
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        download_messages.push(DownloadMessage::Done(Err(
+                            "업데이트 다운로드가 중단되었습니다.".to_string(),
+                        )));
+                        break;
+                    }
                 }
             }
         }
-        match download_message {
-            Some(DownloadMessage::Progress(progress)) => {
-                self.progress = Some(progress);
-            }
-            Some(DownloadMessage::Done(result)) => {
-                self.download_rx = None;
-                match result {
-                    Ok(path) => {
-                        self.progress = Some(100);
-                        self.ready = Some(path);
-                    }
-                    Err(error) => {
-                        self.progress = None;
-                        self.error = Some(error);
+        for message in download_messages {
+            match message {
+                DownloadMessage::Progress(progress) => {
+                    self.progress = Some(progress);
+                }
+                DownloadMessage::Done(result) => {
+                    self.download_rx = None;
+                    match result {
+                        Ok(path) => {
+                            self.progress = Some(100);
+                            self.ready = Some(path);
+                        }
+                        Err(error) => {
+                            self.progress = None;
+                            self.error = Some(error);
+                        }
                     }
                 }
             }
-            None => {}
         }
     }
 

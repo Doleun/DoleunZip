@@ -1506,6 +1506,9 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.poll_task(&ctx);
         self.update.poll();
+        if self.update.is_downloading() {
+            ctx.request_repaint_after(Duration::from_millis(80));
+        }
         #[cfg(debug_assertions)]
         if !self.update_auto_triggered
             && std::env::var_os("DOLEUNZIP_AUTO_UPDATE").is_some()
