@@ -549,7 +549,7 @@ impl App {
             return;
         }
 
-        let destination = unique_zip_destination(&location, &name);
+        let destination = util::unique_zip_destination(&location, &name);
         let options = CompressOptions {
             password: (!self.compress.password.is_empty()).then(|| self.compress.password.clone()),
             split_mb: self.compress.split_mb,
@@ -1682,7 +1682,7 @@ impl App {
                 if ui
                     .checkbox(
                         &mut shell_menu,
-                        "우클릭 메뉴 (여기에 풀기 · DoleunZip으로 압축)",
+                        "우클릭 메뉴 (여기에 풀기 · DoleunZip으로 압축 · 폴더명으로 압축)",
                     )
                     .changed()
                 {
@@ -1957,24 +1957,6 @@ fn remove_archive_parts(dest: &Path) {
             }
         }
     }
-}
-
-fn unique_zip_destination(location: &Path, name: &str) -> PathBuf {
-    let base = location.join(format!("{name}.zip"));
-    let first_part = PathBuf::from(format!("{}.001", base.display()));
-    if !base.exists() && !first_part.exists() {
-        return base;
-    }
-
-    for index in 2..10_000 {
-        let candidate = location.join(format!("{name} ({index}).zip"));
-        let part = PathBuf::from(format!("{}.001", candidate.display()));
-        if !candidate.exists() && !part.exists() {
-            return candidate;
-        }
-    }
-
-    location.join(format!("{name} (새 파일).zip"))
 }
 
 fn level_label(level: CompressionLevel) -> String {

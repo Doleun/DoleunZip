@@ -119,13 +119,16 @@
 3. 이름·위치·압축률·암호·분할을 정한다.
 4. 진행률과 함께 ZIP이 생긴다.
 
+> 폴더를 우클릭해 **"폴더명으로 압축"**을 고르면 앱 창 없이 `<폴더명>.zip`을 바로 만든다.
+
 ### 1.5 우클릭 메뉴 · 파일 연결 (HKCU, 관리자 권한 없음)
 
 | 대상 | 키 | 명령 |
 |---|---|---|
 | ZIP 우클릭 풀기 | `HKCU\Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract` | `"<exe>" --extract %*` |
-| 7z 우클릭 풀기 | `...\.7z\shell\DoleunZip.Extract` | `"<exe>" --extract %*` |
-| 우클릭 압축 | `HKCU\Software\Classes\AllFileSystemObjects\shell\DoleunZip.Compress` | `"<exe>" --compress %*` |
+| 7z 우클릭 풀기 | `...\.7z\shell\DoleunZip.Extract` | `"<exe>" --extract "%1" %*` |
+| 우클릭 압축 | `HKCU\Software\Classes\AllFileSystemObjects\shell\DoleunZip.Compress` | `"<exe>" --compress "%1" %*` |
+| 폴더명으로 압축 | `HKCU\Software\Classes\Directory\shell\DoleunZip.CompressNow` | `"<exe>" --compress-now "%1" %*` |
 | .zip 연결 | `HKCU\Software\Classes\.zip` → `DoleunZip.zip` | `"<exe>" "%1"` |
 
 - `MultiSelectModel=Player`로 여러 항목을 한 번에 받는다. (레거시 한계 100개 — BACKLOG)

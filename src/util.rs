@@ -86,6 +86,24 @@ pub fn unique_extract_dir(archive: &Path) -> PathBuf {
     parent.join(format!("{stem} (새 폴더)"))
 }
 
+pub fn unique_zip_destination(location: &Path, name: &str) -> PathBuf {
+    let base = location.join(format!("{name}.zip"));
+    let first_part = PathBuf::from(format!("{}.001", base.display()));
+    if !base.exists() && !first_part.exists() {
+        return base;
+    }
+
+    for index in 2..10_000 {
+        let candidate = location.join(format!("{name} ({index}).zip"));
+        let part = PathBuf::from(format!("{}.001", candidate.display()));
+        if !candidate.exists() && !part.exists() {
+            return candidate;
+        }
+    }
+
+    location.join(format!("{name} (새 파일).zip"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

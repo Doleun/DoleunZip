@@ -6,6 +6,7 @@ use winreg::enums::HKEY_CURRENT_USER;
 const ZIP_VERB: &str = r"Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract";
 const SEVENZ_VERB: &str = r"Software\Classes\SystemFileAssociations\.7z\shell\DoleunZip.Extract";
 const COMPRESS_VERB: &str = r"Software\Classes\AllFileSystemObjects\shell\DoleunZip.Compress";
+const COMPRESS_NOW_VERB: &str = r"Software\Classes\Directory\shell\DoleunZip.CompressNow";
 const ZIP_EXT: &str = r"Software\Classes\.zip";
 const ZIP_PROGID: &str = "DoleunZip.zip";
 const ZIP_CLASS: &str = r"Software\Classes\DoleunZip.zip";
@@ -14,13 +15,15 @@ const ZIP_APP: &str = r"Software\Classes\Applications\doleunzip.exe";
 pub fn register_all(exe: &Path) -> Result<(), String> {
     register_extract(ZIP_VERB, exe)?;
     register_extract(SEVENZ_VERB, exe)?;
-    register_compress(exe)
+    register_compress(exe)?;
+    register_compress_now(exe)
 }
 
 pub fn unregister_all() -> Result<(), String> {
     unregister_key(ZIP_VERB)?;
     unregister_key(SEVENZ_VERB)?;
-    unregister_key(COMPRESS_VERB)
+    unregister_key(COMPRESS_VERB)?;
+    unregister_key(COMPRESS_NOW_VERB)
 }
 
 pub fn register_zip_association(exe: &Path) -> Result<(), String> {
@@ -167,6 +170,30 @@ pub fn register_compress(exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
+pub fn register_compress_now(exe: &Path) -> Result<(), String> {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let (key, _) = hkcu
+        .create_subkey(COMPRESS_NOW_VERB)
+        .map_err(|error| format!("폴더명 압축 메뉴 키를 만들지 못했습니다: {error}"))?;
+
+    key.set_value("MUIVerb", &"폴더명으로 압축")
+        .map_err(|error| format!("폴더명 압축 메뉴 이름을 쓰지 못했습니다: {error}"))?;
+    key.set_value("Icon", &exe.to_string_lossy().to_string())
+        .map_err(|error| format!("폴더명 압축 메뉴 아이콘을 쓰지 못했습니다: {error}"))?;
+    key.set_value("MultiSelectModel", &"Player")
+        .map_err(|error| format!("다중 선택 설정을 쓰지 못했습니다: {error}"))?;
+
+    let (command_key, _) = key
+        .create_subkey("command")
+        .map_err(|error| format!("폴더명 압축 명령 키를 만들지 못했습니다: {error}"))?;
+    let command = format!("\"{}\" --compress-now \"%1\" %*", exe.display());
+    command_key
+        .set_value("", &command)
+        .map_err(|error| format!("폴더명 압축 명령을 쓰지 못했습니다: {error}"))?;
+
+    Ok(())
+}
+
 fn unregister_key(key: &str) -> Result<(), String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     match hkcu.delete_subkey_all(key) {
@@ -181,4 +208,5 @@ pub fn is_registered() -> bool {
     hkcu.open_subkey(ZIP_VERB).is_ok()
         && hkcu.open_subkey(SEVENZ_VERB).is_ok()
         && hkcu.open_subkey(COMPRESS_VERB).is_ok()
+        && hkcu.open_subkey(COMPRESS_NOW_VERB).is_ok()
 }

@@ -3,6 +3,7 @@
 mod app;
 mod archive;
 mod browse;
+mod headless;
 mod instance;
 mod settings;
 mod shell;
@@ -20,6 +21,21 @@ fn main() -> eframe::Result {
     if first.as_deref() == Some(std::ffi::OsStr::new("--unregister")) {
         let _ = shell::unregister_all();
         let _ = shell::unregister_zip_association();
+        return Ok(());
+    }
+
+    if first.as_deref() == Some(std::ffi::OsStr::new("--compress-now")) {
+        let paths = args
+            .map(PathBuf::from)
+            .filter(|path| path.exists())
+            .collect::<Vec<_>>();
+        if let Err(error) = headless::compress_now(paths) {
+            rfd::MessageDialog::new()
+                .set_title("DoleunZip - 압축")
+                .set_description(error)
+                .set_level(rfd::MessageLevel::Error)
+                .show();
+        }
         return Ok(());
     }
 
