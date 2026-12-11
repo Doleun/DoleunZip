@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+﻿use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -176,7 +176,7 @@ impl Viewer {
             .exact_size(44.0)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::BG)
+                    .fill(theme::bg())
                     .inner_margin(egui::Margin::symmetric(12, 2)),
             )
             .show(ui, |ui| {
@@ -193,14 +193,14 @@ impl Viewer {
                         ui.label(
                             egui::RichText::new("← → · 휠로 넘기기")
                                 .font(theme::regular(13.0))
-                                .color(theme::TEXT_MUTED),
+                                .color(theme::text_muted()),
                         );
                     });
                 });
             });
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::SURFACE_2))
+            .frame(egui::Frame::new().fill(theme::surface_2()))
             .show(ui, |ui| {
                 self.ensure_loaded(&ctx, ui.available_size());
                 self.draw(ui);
@@ -219,7 +219,7 @@ impl Viewer {
 
     fn draw(&self, ui: &mut egui::Ui) {
         let rect = ui.max_rect();
-        ui.painter().rect_filled(rect, 0.0, theme::SURFACE_2);
+        ui.painter().rect_filled(rect, 0.0, theme::surface_2());
 
         if let Some(error) = &self.fatal {
             self.centered_message(ui, "이미지를 열 수 없습니다", error);
@@ -255,7 +255,7 @@ impl Viewer {
             ui.label(
                 egui::RichText::new("불러오는 중...")
                     .font(theme::regular(13.0))
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         });
     }
@@ -268,7 +268,7 @@ impl Viewer {
             ui.label(
                 egui::RichText::new(body)
                     .font(theme::regular(13.0))
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
         });
     }

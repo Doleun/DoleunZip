@@ -14,6 +14,12 @@ fn main() -> eframe::Result {
     let mut args = std::env::args_os().skip(1);
     let first = args.next();
 
+    if first.as_deref() == Some(std::ffi::OsStr::new("--unregister")) {
+        let _ = shell::unregister_all();
+        let _ = shell::unregister_zip_association();
+        return Ok(());
+    }
+
     let (initial, extract_paths, compress_paths) = match first {
         Some(flag) if flag == std::ffi::OsStr::new("--extract") => (
             None,
@@ -36,11 +42,16 @@ fn main() -> eframe::Result {
         None => (None, Vec::new(), Vec::new()),
     };
 
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("DoleunZip")
+        .with_inner_size([900.0, 600.0])
+        .with_min_inner_size([760.0, 480.0]);
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")) {
+        viewport = viewport.with_icon(icon);
+    }
+
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("DoleunZip")
-            .with_inner_size([900.0, 600.0])
-            .with_min_inner_size([760.0, 480.0]),
+        viewport,
         ..Default::default()
     };
 

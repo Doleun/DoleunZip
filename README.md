@@ -29,11 +29,14 @@ cargo test zip64_round_trip -- --ignored
 
 # 릴리스 빌드
 cargo build --release
+
+# 설치 파일 (Inno Setup 7.1.1 필요)
+iscc installer\DoleunZip.iss
 ```
 
-- 결과물: `target/release/doleunzip.exe`
+- 결과물: `target/release/doleunzip.exe`, `dist\DoleunZip-0.1.0-setup.exe`
 - Pretendard 폰트는 `assets/fonts/`에 포함되어 있다.
-- 7z 풀기와 이미지 뷰어를 지원한다. RAR은 1차 제외다.
+- 7z 풀기, 이미지 뷰어, 다크 테마, `.zip` 연결을 지원한다. RAR은 1차 제외다.
 
 ## 문서
 

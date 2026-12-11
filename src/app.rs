@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+﻿use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::TryRecvError;
 use std::time::Duration;
@@ -7,7 +7,7 @@ use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 
 use crate::archive::{self, CompressOptions, CompressionLevel, Entry, Event, ZipTask};
-use crate::settings::Settings;
+use crate::settings::{Settings, ThemeMode};
 use crate::{shell, theme, util, viewer};
 
 enum TaskKind {
@@ -114,15 +114,30 @@ impl App {
         extract_paths: Vec<PathBuf>,
         compress_paths: Vec<PathBuf>,
     ) -> Self {
-        theme::apply(&cc.egui_ctx);
-
         let settings = Settings::load();
+        theme::apply(&cc.egui_ctx, settings.theme);
+
         let mut error = None;
         if settings.shell_menu {
             if let Ok(exe) = std::env::current_exe() {
                 if let Err(register_error) = shell::register_all(&exe) {
                     error = Some(register_error);
                 }
+            }
+        } else if let Err(register_error) = shell::unregister_all() {
+            error = Some(register_error);
+        }
+        if settings.zip_association {
+            if let Ok(exe) = std::env::current_exe() {
+                if let Err(register_error) = shell::register_zip_association(&exe) {
+                    if error.is_none() {
+                        error = Some(register_error);
+                    }
+                }
+            }
+        } else if let Err(register_error) = shell::unregister_zip_association() {
+            if error.is_none() {
+                error = Some(register_error);
             }
         }
 
@@ -702,7 +717,7 @@ impl App {
             .exact_size(44.0)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::BG)
+                    .fill(theme::bg())
                     .inner_margin(egui::Margin::symmetric(12, 2)),
             )
             .show(ui, |ui| {
@@ -768,7 +783,7 @@ impl App {
             .exact_size(44.0)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::BG)
+                    .fill(theme::bg())
                     .inner_margin(egui::Margin::symmetric(12, 2)),
             )
             .show(ui, |ui| {
@@ -778,7 +793,7 @@ impl App {
                         ui.label(
                             egui::RichText::new(&summary)
                                 .font(theme::regular(12.0))
-                                .color(theme::TEXT_MUTED),
+                                .color(theme::text_muted()),
                         );
                     }
 
@@ -795,7 +810,7 @@ impl App {
                                     {
                                         theme::SUCCESS
                                     } else {
-                                        theme::TEXT
+                                        theme::text()
                                     },
                                 ),
                         );
@@ -846,7 +861,7 @@ impl App {
         let mut clear_error = false;
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::SURFACE))
+            .frame(egui::Frame::new().fill(theme::surface()))
             .show(ui, |ui| {
                 if let Some(error) = &self.error {
                     ui.horizontal(|ui| {
@@ -930,7 +945,7 @@ impl App {
                                 ui.label(
                                     egui::RichText::new(&entry.modified)
                                         .font(theme::regular(12.0))
-                                        .color(theme::TEXT_MUTED),
+                                        .color(theme::text_muted()),
                                 );
                             });
 
@@ -968,7 +983,7 @@ impl App {
             ui.label(
                 egui::RichText::new("풀기는 이 창에서, 압축은 탐색기 우클릭으로")
                     .font(theme::regular(13.0))
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
             );
             ui.add_space(18.0);
             open_clicked = ui
@@ -1274,7 +1289,7 @@ impl App {
                 ui.label(
                     egui::RichText::new("원본 ZIP 파일이 다시 작성됩니다.")
                         .font(theme::regular(13.0))
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 );
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
@@ -1314,6 +1329,24 @@ impl App {
             .default_width(420.0)
             .open(&mut open)
             .show(ctx, |ui| {
+                ui.label(theme::strong("테마", 18.0));
+                ui.add_space(6.0);
+                let mut mode = self.settings.theme;
+                egui::ComboBox::from_id_salt("theme_mode")
+                    .selected_text(theme_label(mode))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut mode, ThemeMode::Light, "라이트");
+                        ui.selectable_value(&mut mode, ThemeMode::Dark, "다크");
+                    });
+                if mode != self.settings.theme {
+                    self.settings.theme = mode;
+                    theme::set_mode(ctx, mode);
+                    self.settings.save();
+                }
+
+                ui.add_space(12.0);
+                ui.separator();
+                ui.add_space(8.0);
                 ui.label(theme::strong("탐색기", 18.0));
                 ui.add_space(6.0);
 
@@ -1350,7 +1383,38 @@ impl App {
                         "현재 등록 안 됨"
                     })
                     .font(theme::regular(12.0))
-                    .color(theme::TEXT_MUTED),
+                    .color(theme::text_muted()),
+                );
+
+                ui.add_space(8.0);
+                let mut association = self.settings.zip_association;
+                if ui.checkbox(&mut association, ".zip 파일 연결").changed() {
+                    let result = if association {
+                        std::env::current_exe()
+                            .map_err(|error| format!("실행 파일 경로를 찾지 못했습니다: {error}"))
+                            .and_then(|exe| shell::register_zip_association(&exe))
+                    } else {
+                        shell::unregister_zip_association()
+                    };
+
+                    match result {
+                        Ok(()) => {
+                            self.settings.zip_association = association;
+                            self.settings.save();
+                        }
+                        Err(error) => {
+                            self.error = Some(error);
+                        }
+                    }
+                }
+                ui.label(
+                    egui::RichText::new(if shell::is_zip_associated() {
+                        "현재 연결됨"
+                    } else {
+                        "현재 연결 안 됨"
+                    })
+                    .font(theme::regular(12.0))
+                    .color(theme::text_muted()),
                 );
 
                 ui.add_space(12.0);
@@ -1370,7 +1434,7 @@ impl App {
                 ui.label(
                     egui::RichText::new("Pretendard · SIL Open Font License 1.1")
                         .font(theme::regular(12.0))
-                        .color(theme::TEXT_MUTED),
+                        .color(theme::text_muted()),
                 );
             });
 
@@ -1396,6 +1460,13 @@ impl eframe::App for App {
 
 fn is_password_error(error: &str) -> bool {
     error.contains("암호") || error.to_ascii_lowercase().contains("password")
+}
+
+fn theme_label(mode: ThemeMode) -> &'static str {
+    match mode {
+        ThemeMode::Light => "라이트",
+        ThemeMode::Dark => "다크",
+    }
 }
 
 fn first_archive_part(dest: &Path) -> PathBuf {

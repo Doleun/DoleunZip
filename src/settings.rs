@@ -3,18 +3,30 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    Light,
+    Dark,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub schema_version: u32,
+    pub theme: ThemeMode,
     pub shell_menu: bool,
+    pub zip_association: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             schema_version: 1,
-            shell_menu: false,
+            theme: ThemeMode::Light,
+            shell_menu: true,
+            zip_association: true,
         }
     }
 }
@@ -64,8 +76,23 @@ mod tests {
     }
 
     #[test]
+    fn parses_theme_and_association() {
+        let settings = parse("{\"theme\":\"dark\",\"zip_association\":false}");
+        assert_eq!(settings.theme, ThemeMode::Dark);
+        assert!(!settings.zip_association);
+    }
+
+    #[test]
+    fn defaults_register_shell_and_association() {
+        let settings = Settings::default();
+        assert!(settings.shell_menu);
+        assert!(settings.zip_association);
+        assert_eq!(settings.theme, ThemeMode::Light);
+    }
+
+    #[test]
     fn broken_json_falls_back_to_default() {
         let settings = parse("{not json");
-        assert!(!settings.shell_menu);
+        assert!(settings.shell_menu);
     }
 }

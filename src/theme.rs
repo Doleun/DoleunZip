@@ -1,6 +1,9 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use eframe::egui;
+
+use crate::settings::ThemeMode;
 
 pub const BG: egui::Color32 = egui::Color32::from_rgb(0xF7, 0xF7, 0xF5);
 pub const SURFACE: egui::Color32 = egui::Color32::from_rgb(0xFF, 0xFF, 0xFF);
@@ -14,6 +17,36 @@ pub const PRIMARY_SOFT: egui::Color32 = egui::Color32::from_rgb(0xDB, 0xEA, 0xFE
 pub const SUCCESS: egui::Color32 = egui::Color32::from_rgb(0x16, 0xA3, 0x4A);
 pub const DANGER: egui::Color32 = egui::Color32::from_rgb(0xDC, 0x26, 0x26);
 
+static DARK_MODE: AtomicBool = AtomicBool::new(false);
+
+pub fn bg() -> egui::Color32 {
+    if is_dark() { DARK_BG } else { BG }
+}
+
+pub fn surface() -> egui::Color32 {
+    if is_dark() { DARK_SURFACE } else { SURFACE }
+}
+
+pub fn surface_2() -> egui::Color32 {
+    if is_dark() { DARK_SURFACE_2 } else { SURFACE_2 }
+}
+
+pub fn text() -> egui::Color32 {
+    if is_dark() { DARK_TEXT } else { TEXT }
+}
+
+pub fn text_muted() -> egui::Color32 {
+    if is_dark() {
+        DARK_TEXT_MUTED
+    } else {
+        TEXT_MUTED
+    }
+}
+
+pub fn is_dark() -> bool {
+    DARK_MODE.load(Ordering::Relaxed)
+}
+
 const DARK_BG: egui::Color32 = egui::Color32::from_rgb(0x0F, 0x11, 0x15);
 const DARK_SURFACE: egui::Color32 = egui::Color32::from_rgb(0x17, 0x1A, 0x20);
 const DARK_SURFACE_2: egui::Color32 = egui::Color32::from_rgb(0x1F, 0x23, 0x2B);
@@ -24,7 +57,8 @@ const DARK_PRIMARY: egui::Color32 = egui::Color32::from_rgb(0x60, 0xA5, 0xFA);
 const DARK_PRIMARY_HOVER: egui::Color32 = egui::Color32::from_rgb(0x93, 0xC5, 0xFD);
 const DARK_PRIMARY_SOFT: egui::Color32 = egui::Color32::from_rgb(0x1E, 0x3A, 0x5F);
 
-pub fn apply(ctx: &egui::Context) {
+pub fn apply(ctx: &egui::Context, mode: ThemeMode) {
+    DARK_MODE.store(mode == ThemeMode::Dark, Ordering::Relaxed);
     let mut fonts = egui::FontDefinitions::default();
 
     fonts.font_data.insert(
@@ -56,11 +90,22 @@ pub fn apply(ctx: &egui::Context) {
     );
 
     ctx.set_fonts(fonts);
-    ctx.set_theme(egui::ThemePreference::Light);
+    ctx.set_theme(match mode {
+        ThemeMode::Light => egui::ThemePreference::Light,
+        ThemeMode::Dark => egui::ThemePreference::Dark,
+    });
     ctx.set_visuals_of(egui::Theme::Light, visuals(false));
     ctx.set_visuals_of(egui::Theme::Dark, visuals(true));
     ctx.style_mut_of(egui::Theme::Light, configure_style);
     ctx.style_mut_of(egui::Theme::Dark, configure_style);
+}
+
+pub fn set_mode(ctx: &egui::Context, mode: ThemeMode) {
+    DARK_MODE.store(mode == ThemeMode::Dark, Ordering::Relaxed);
+    ctx.set_theme(match mode {
+        ThemeMode::Light => egui::ThemePreference::Light,
+        ThemeMode::Dark => egui::ThemePreference::Dark,
+    });
 }
 
 pub fn semibold(size: f32) -> egui::FontId {
