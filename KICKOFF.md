@@ -1,6 +1,6 @@
 # DoleunZip KICKOFF — 시작 준비
 
-> 최종 갱신: YYYY-MM-DD
+> 최종 갱신: 2026-12-11
 > **이 파일은 프로젝트 시작할 때만 쓴다.** 준비가 끝나면 `STATUS.md`로 넘어간다.
 > AI는 이 파일에 미완료 단계가 남아 있으면, **다음 단계부터 안내**한다.
 > **진행 방식**: 첫 질문은 **"무엇을 만들고 싶나요?"** 다. 한 번에 하나씩, 선택지 팝업으로 묻는다.
@@ -10,14 +10,14 @@
 
 ## 진행 상태
 
-- [ ] 0. 준비 확인
-- [ ] 1. 개요
-- [ ] 2. 범위
-- [ ] 3. 핵심 시나리오
-- [ ] 4. 기술 선택
-- [ ] 5. 디자인
-- [ ] 6. 마일스톤
-- [ ] 7. 첫 작업
+- [x] 0. 준비 확인
+- [x] 1. 개요
+- [x] 2. 범위
+- [x] 3. 핵심 시나리오
+- [x] 4. 기술 선택
+- [x] 5. 디자인
+- [x] 6. 마일스톤
+- [x] 7. 첫 작업
 
 > **한 번에 하나씩.** 각 단계는 사용자 승인 후 다음으로 넘어간다.
 > 사용자가 "모르겠다"라고 하면 AI가 선택지를 2~3개로 좁혀 제안한다.
@@ -26,9 +26,9 @@
 
 ## 0. 준비 확인
 
-- [ ] 골격 문서가 모두 있는가 (`AGENTS`·`KICKOFF`·`PLAN`·`DESIGN`·`STATUS`·`ISSUES`·`DECISIONS`·`BACKLOG`·`CHECKLIST`·`README`·`VERSION`·`CHANGELOG`·`.env`·`.gitignore`·`design/`·`docs/logs/`·`docs/specs/`)
-- [ ] git 저장소인가 (없으면 만든다)
-- [ ] 실행에 필요한 도구가 있는가 (없으면 AI가 설치)
+- [x] 골격 문서가 모두 있는가 (`AGENTS`·`KICKOFF`·`PLAN`·`DESIGN`·`STATUS`·`ISSUES`·`DECISIONS`·`BACKLOG`·`CHECKLIST`·`README`·`VERSION`·`CHANGELOG`·`.env`·`.gitignore`·`design/`·`docs/logs/`·`docs/specs/`)
+- [x] git 저장소인가 (없으면 만든다)
+- [x] 실행에 필요한 도구가 있는가 (없으면 AI가 설치)
 
 ---
 
