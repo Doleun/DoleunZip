@@ -27,7 +27,7 @@ if (-not (Test-Path $setup)) {
     throw "설치 파일이 없습니다: $setup"
 }
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-$url = "https://github.com/Doleun/DoleunZip/releases/download/v$version/DoleunZip-$version-setup.exe"
+$url = "https://github.com/Doleun/DoleunZip/releases/download/v$version/DoleunZip-$version-setup.exe?v=$($hash.Substring(0, 8))"
 
 $manifest = [ordered]@{
     version = $version
