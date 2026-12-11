@@ -37,6 +37,8 @@ iscc installer\DoleunZip.iss
 - 결과물: `target/release/doleunzip.exe`, `dist\DoleunZip-0.2.0-setup.exe`
 - Pretendard 폰트는 `assets/fonts/`에 포함되어 있다.
 - 7z 풀기, 이미지 뷰어, 다크 테마, `.zip` 연결을 지원한다. RAR은 1차 제외다.
+- 새 버전은 앱이 알려주고, `지금 업데이트`로 바로 설치할 수 있다.
+  - 릴리스: `scripts\release.ps1` → `latest.json` 커밋 → GitHub Release
 
 ## 문서
 

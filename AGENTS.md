@@ -35,6 +35,7 @@ ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸�
 - ZIP: `zip` 9.9 (AES-256·ZIP64·분할·내부 편집)
 - 7z: `sevenz-rust2` 0.27 (목록·풀기·암호)
 - 이미지: `image` 0.25 (jpg/png/gif/bmp/webp/tiff, 화면 크기 축소)
+- 업데이트: `ureq` 3 + `sha2` 0.10 (`latest.json`, SHA-256 검증)
 - 인코딩: `encoding_rs` (CP949 ZIP 이름)
 - 레지스트리: `winreg` 0.56 (HKCU, 관리자 권한 없음)
 - 폰트: Pretendard (`assets/fonts/`, SIL OFL 1.1)
@@ -47,7 +48,7 @@ ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸�
 - 개발 실행: `cargo run -- "C:\path\to\file.zip"`
 - 자동 풀기: `cargo run -- --extract "C:\path\to\file.zip"`
 - 빌드: `cargo build --release` → `target/release/doleunzip.exe`
-- 테스트: `cargo test` → 20개 통과 (+ ZIP64 수동 1개)
+- 테스트: `cargo test` → 23개 통과 (+ ZIP64 수동 1개)
 
 ## 새 PC에서 준비 (다른 컴퓨터에서 이어하기)
 
@@ -59,7 +60,7 @@ ZIP을 열고 풀며, 탐색기 우클릭 **"여기에 풀기"** 로 바로 푸�
    - 링크 오류가 나면 GNU 툴체인으로 맞춘다.
    - GNU 툴체인이면 **`windres`**가 PATH에 있어야 한다. (`build.rs`가 exe에 아이콘 리소스를 넣는다)
 5. `.env` 확인 (현재 비밀값 없음)
-6. `cargo test` → **20 passed** 확인 (+ ZIP64 수동 1개)
+6. `cargo test` → **23 passed** 확인 (+ ZIP64 수동 1개)
 7. `cargo run`으로 창이 뜨는지 확인한다.
 8. OpenCode로 폴더를 열고 `STATUS.md` → `PLAN.md` §7 → `BACKLOG.md` "지금" 순서로 읽는다.
 9. 허브 저장소는 `D:\Development\MainHub`(프로젝트의 형제)에 두고 `/hub-sync`를 실행한다. 경로가 다르면 먼저 확인한다.

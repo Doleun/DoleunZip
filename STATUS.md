@@ -2,31 +2,28 @@
 
 > 최종 갱신: 2026-12-12
 > **허브 기준 버전: v0.10.18**
+> **현재 앱 버전: 0.2.0**
 > **AI는 세션 시작 시 `PLAN.md` 다음으로 이 파일을 읽는다.**
 
 ---
 
 ## 한 줄 요약
 
-M1~M5를 끝내고 **M6(다크 테마·`.zip` 연결·설치 파일·성능/문서)** 를 구현했다.
-현재는 **M6 확인 대기** 상태다. 확인 후 1차 마일스톤이 끝난다.
+M1~M6를 끝내고 **M7(업데이트 확인·알림·원클릭 설치)** 를 구현해 **0.2.0**으로 배포했다.
+현재는 **M7 확인 대기** 상태다. 이 PC에는 0.2.0이 설치되어 있다.
 
 ---
 
 ## 지금 멈춘 지점
 
-- 테마: 라이트/다크, 설정에서 즉시 전환, `settings.json`에 저장.
-- `.zip` 연결: HKCU `DoleunZip.zip` ProgID + `.zip` 기본값/`OpenWithProgids`,
-  `Applications\doleunzip.exe` 등록, 설정에서 켜고 끔.
-- 아이콘: `assets/icons/app-icon.svg` 원본 + 1024~16 PNG + `.ico`. 허브 배지 템플릿 그대로.
-  16px 확인: 타일·ZIP 형상 식별 가능, 배지는 점으로 보임.
-- 설치 파일: `installer/DoleunZip.iss` (Inno Setup 7.1.1, 현재 사용자, 관리자 권한 없음).
-  - `dist\DoleunZip-0.1.0-setup.exe` 빌드 확인 (6.07MB, `dist/`는 git 제외).
-  - 실제 설치 → 실행 → `.zip` 연결 확인 → 제거 → HKCU 키 정리까지 확인.
-- 성능: 시작 **263ms**(콜드) / 30~32ms(웜), 유휴 메모리 **66~75MB**,
-  100MB ZIP 풀기 **345ms**.
-- 자동 테스트 **20개 통과** + ZIP64 1개 수동 통과.
-- 스크린샷: `docs/screenshots/2026-12-12-m6-main.png`, `-dark-settings.png`
+- 저장소 `Doleun/DoleunZip`을 **공개**로 전환. GitHub Releases 사용.
+- `latest.json`(main) + GitHub Release 자산으로 업데이트 확인.
+- 앱 시작 시 하루 1회 확인, 설정에서 수동 확인.
+- 새 버전이면 모달로 알림. `지금 업데이트` → 다운로드 → SHA-256 검증 → 조용히 설치 → 앱 종료.
+- 백그라운드 자동 설치는 하지 않는다. 사용자가 눌러야 설치된다.
+- **0.1.9 → 0.2.0 실제 업데이트 검증 완료** (4.1초, 설치본 해시 일치).
+- 자동 테스트 **23개 통과** + ZIP64 1개 수동 통과.
+- 스크린샷: `docs/screenshots/2026-12-12-update-prompt.png`
 
 ---
 
@@ -44,29 +41,32 @@ M1~M5를 끝내고 **M6(다크 테마·`.zip` 연결·설치 파일·성능/문�
   - 미지원 형식(RAR·TAR 등) 안내
   - 이미지 뷰어 (ZIP/7z, 별도 창, 프리페치·축소 캐시)
   - 라이트/다크 테마, `.zip` 연결, 현재 사용자 설치/제거
+  - 업데이트 확인·알림·원클릭 설치 (0.2.0)
 - **지금 안 되는 것**
   - RAR 풀기 (1차 제외)
   - 이미지 자연 정렬, 창 크기 기억, ARM64 (BACKLOG)
+  - 백그라운드 자동 업데이트 (의도적으로 안 함)
 - **열린 이슈**: 없음
 
 ---
 
 ## 다음 할 일
 
-1. **M6 확인** — 다크 테마, `.zip` 연결, 설치/제거
-2. 1차 마일스톤 완료 → `BACKLOG.md`에서 다음 작업 선택
+1. **M7 확인** — 업데이트 알림 화면, `지금 업데이트` 동작
+2. 다음 버전 릴리스 때 `scripts\release.ps1` → `latest.json` 커밋 → `gh release create`
+3. `BACKLOG.md`에서 다음 작업 선택
 
 ---
 
 ## 다른 PC에서 이어하기
 
-- 저장소: `https://github.com/Doleun/DoleunZip` (**private**)
-- `git clone` → `cd DoleunZip` → `cargo test` → **20 passed**
+- 저장소: `https://github.com/Doleun/DoleunZip` (**public**)
+- `git clone` → `cd DoleunZip` → `cargo test` → **23 passed**
 - ZIP64 수동: `cargo test zip64_round_trip -- --ignored`
 - 실행: `cargo run -- "C:\path\to\file.zip"` (7z도 같은 명령)
 - 압축: `cargo run -- --compress "C:\path\to\file"`
-- 이미지 뷰어: 목록에서 이미지 파일 더블클릭
 - 설치 파일: `cargo build --release` → `iscc installer\DoleunZip.iss` → `dist\`
+- 업데이트 릴리스: `scripts\release.ps1` → `latest.json` 커밋·push → `gh release create`
 - 시작 파일: `STATUS.md` → `PLAN.md` §7 → `BACKLOG.md` "지금"
 - 허브: `D:\Development\MainHub` v0.10.18
 
@@ -80,4 +80,6 @@ M1~M5를 끝내고 **M6(다크 테마·`.zip` 연결·설치 파일·성능/문�
 - 2026-12-11 — M3 ZIP 만들기·암호·분할·내부 편집·우클릭 압축·ZIP64, 테스트 10개
 - 2026-12-11 — M4 7z 목록·풀기·암호·미지원 안내·7z 우클릭, 테스트 14개
 - 2026-12-12 — M5 이미지 뷰어(별도 창·프리페치·축소 캐시), 테스트 18개
-- 2026-12-12 — M6 다크 테마·`.zip` 연결·아이콘·설치 파일·성능 측정, 테스트 20개
+- 2026-12-12 — M6 다크 테마·`.zip` 연결·아이콘·설치 파일·성능, 테스트 20개
+- 2026-12-12 — 허브 아이콘 가이드 적용 (Teal ZIP + 돌은 배지)
+- 2026-12-12 — M7 업데이트 확인·알림·원클릭 설치, 0.2.0 배포, 테스트 23개
