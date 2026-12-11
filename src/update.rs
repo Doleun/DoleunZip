@@ -79,24 +79,21 @@ fn test_endpoint() -> bool {
     std::env::var_os("DOLEUNZIP_UPDATE_URL").is_some()
 }
 
-fn manifest_url() -> String {
-    std::env::var("DOLEUNZIP_UPDATE_URL")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| DEFAULT_MANIFEST_URL.to_string())
-}
-
-fn url_allowed(url: &str) -> bool {
-    if test_endpoint() {
-        url.starts_with("http://") || url.starts_with("https://")
-    } else {
-        url.starts_with("https://github.com/Doleun/DoleunZip/releases/download/")
+fn manifest_urls() -> Vec<String> {
+    if let Ok(value) = std::env::var("DOLEUNZIP_UPDATE_URL") {
+        if !value.trim().is_empty() {
+            return vec![value];
+        }
     }
+    vec![
+        DEFAULT_MANIFEST_URL.to_string(),
+        "https://cdn.jsdelivr.net/gh/Doleun/DoleunZip@main/latest.json".to_string(),
+    ]
 }
 
 fn agent() -> Result<ureq::Agent, String> {
     let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(12)))
+        .timeout_global(Some(Duration::from_secs(6)))
         .https_only(!test_endpoint())
         .user_agent(concat!("DoleunZip/", env!("CARGO_PKG_VERSION")))
         .build();
@@ -118,31 +115,39 @@ pub fn auto_check_available() -> bool {
     !cfg!(debug_assertions) || test_endpoint()
 }
 
+fn url_allowed(url: &str) -> bool {
+    if test_endpoint() {
+        url.starts_with("http://") || url.starts_with("https://")
+    } else {
+        url.starts_with("https://github.com/Doleun/DoleunZip/releases/download/")
+    }
+}
+
 fn fetch_manifest() -> Result<Manifest, String> {
+    let urls = manifest_urls();
     let mut last_error = String::new();
-    for attempt in 0..2 {
-        match fetch_manifest_once() {
-            Ok(manifest) => return Ok(manifest),
-            Err(error) => {
-                last_error = error;
-                if attempt == 0 {
-                    thread::sleep(Duration::from_millis(400));
-                }
+    for round in 0..2 {
+        for url in &urls {
+            match fetch_manifest_once(url) {
+                Ok(manifest) => return Ok(manifest),
+                Err(error) => last_error = error,
             }
+        }
+        if round == 0 {
+            thread::sleep(Duration::from_millis(400));
         }
     }
     Err(last_error)
 }
 
-fn fetch_manifest_once() -> Result<Manifest, String> {
-    let url = manifest_url();
+fn fetch_manifest_once(url: &str) -> Result<Manifest, String> {
     if !url.starts_with("https://") && !test_endpoint() {
         return Err("업데이트 주소가 올바르지 않습니다.".to_string());
     }
 
     let agent = agent()?;
     let mut response = agent
-        .get(&url)
+        .get(url)
         .call()
         .map_err(|error| format!("업데이트 확인에 실패했습니다: {error}"))?;
     let text = response
@@ -325,6 +330,8 @@ pub struct UpdateController {
     status: Option<String>,
     manual: bool,
     ready: Option<PathBuf>,
+    retries_left: u8,
+    retry_pending: bool,
 }
 
 impl UpdateController {
@@ -350,6 +357,25 @@ impl UpdateController {
         if self.is_checking() || self.is_downloading() {
             return;
         }
+        self.retries_left = 1;
+        self.retry_pending = false;
+        self.begin_check(ctx, viewport, manual);
+    }
+
+    pub fn take_retry(&mut self) -> bool {
+        let retry = self.retry_pending;
+        self.retry_pending = false;
+        retry
+    }
+
+    pub fn retry_check(&mut self, ctx: &egui::Context) {
+        if self.is_checking() || self.is_downloading() {
+            return;
+        }
+        self.begin_check(ctx, egui::ViewportId::ROOT, self.manual);
+    }
+
+    fn begin_check(&mut self, ctx: &egui::Context, viewport: egui::ViewportId, manual: bool) {
         self.manual = manual;
         self.error = None;
         self.status = None;
@@ -379,18 +405,32 @@ impl UpdateController {
     pub fn poll(&mut self) {
         let mut check_messages = Vec::new();
         if let Some(rx) = &self.check_rx {
+            let mut received = false;
             loop {
                 match rx.try_recv() {
-                    Ok(message) => check_messages.push(message),
+                    Ok(message) => {
+                        received = true;
+                        check_messages.push(message);
+                    }
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => {
-                        check_messages.push(CheckMessage::Done(Err(
-                            "업데이트 확인에 실패했습니다. 다시 시도해 주세요.".to_string(),
-                        )));
+                        if !received {
+                            if self.retries_left > 0 {
+                                self.retries_left -= 1;
+                                self.retry_pending = true;
+                            } else {
+                                check_messages.push(CheckMessage::Done(Err(
+                                    "업데이트 확인에 실패했습니다. 다시 시도해 주세요.".to_string(),
+                                )));
+                            }
+                        }
                         break;
                     }
                 }
             }
+        }
+        if self.retry_pending {
+            self.check_rx = None;
         }
         for CheckMessage::Done(result) in check_messages {
             self.check_rx = None;
@@ -417,14 +457,20 @@ impl UpdateController {
 
         let mut download_messages = Vec::new();
         if let Some(rx) = &self.download_rx {
+            let mut received = false;
             loop {
                 match rx.try_recv() {
-                    Ok(message) => download_messages.push(message),
+                    Ok(message) => {
+                        received = true;
+                        download_messages.push(message);
+                    }
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => {
-                        download_messages.push(DownloadMessage::Done(Err(
-                            "업데이트 다운로드가 중단되었습니다.".to_string(),
-                        )));
+                        if !received {
+                            download_messages.push(DownloadMessage::Done(Err(
+                                "업데이트 다운로드가 중단되었습니다.".to_string(),
+                            )));
+                        }
                         break;
                     }
                 }

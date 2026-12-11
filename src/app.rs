@@ -1506,6 +1506,9 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.poll_task(&ctx);
         self.update.poll();
+        if self.update.take_retry() {
+            self.update.retry_check(&ctx);
+        }
         if self.update.is_downloading() {
             ctx.request_repaint_after(Duration::from_millis(80));
         }

@@ -1,6 +1,6 @@
 ﻿[package]
 name = "doleunzip"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 rust-version = "1.95"
 description = "개인용 경량 압축 프로그램"
