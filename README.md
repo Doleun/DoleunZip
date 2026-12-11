@@ -24,6 +24,9 @@ cargo run -- --extract "C:\path\to\file.zip"
 # 테스트
 cargo test
 
+# ZIP64 수동 검증 (4GB, 디스크·시간 필요)
+cargo test zip64_round_trip -- --ignored
+
 # 릴리스 빌드
 cargo build --release
 ```

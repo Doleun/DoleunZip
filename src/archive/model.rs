@@ -5,6 +5,7 @@ pub struct Entry {
     pub size: u64,
     pub compressed_size: u64,
     pub modified: String,
+    pub encrypted: bool,
 }
 
 impl Entry {

@@ -4,6 +4,17 @@ use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
 
 const ZIP_VERB: &str = r"Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract";
+const COMPRESS_VERB: &str = r"Software\Classes\AllFileSystemObjects\shell\DoleunZip.Compress";
+
+pub fn register_all(exe: &Path) -> Result<(), String> {
+    register_zip_extract(exe)?;
+    register_compress(exe)
+}
+
+pub fn unregister_all() -> Result<(), String> {
+    unregister_zip_extract()?;
+    unregister_compress()
+}
 
 pub fn register_zip_extract(exe: &Path) -> Result<(), String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
@@ -29,9 +40,41 @@ pub fn register_zip_extract(exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn unregister_zip_extract() -> Result<(), String> {
+pub fn register_compress(exe: &Path) -> Result<(), String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    match hkcu.delete_subkey_all(ZIP_VERB) {
+    let (key, _) = hkcu
+        .create_subkey(COMPRESS_VERB)
+        .map_err(|error| format!("압축 메뉴 키를 만들지 못했습니다: {error}"))?;
+
+    key.set_value("MUIVerb", &"DoleunZip으로 압축")
+        .map_err(|error| format!("압축 메뉴 이름을 쓰지 못했습니다: {error}"))?;
+    key.set_value("Icon", &exe.to_string_lossy().to_string())
+        .map_err(|error| format!("압축 메뉴 아이콘을 쓰지 못했습니다: {error}"))?;
+    key.set_value("MultiSelectModel", &"Player")
+        .map_err(|error| format!("다중 선택 설정을 쓰지 못했습니다: {error}"))?;
+
+    let (command_key, _) = key
+        .create_subkey("command")
+        .map_err(|error| format!("압축 명령 키를 만들지 못했습니다: {error}"))?;
+    let command = format!("\"{}\" --compress %*", exe.display());
+    command_key
+        .set_value("", &command)
+        .map_err(|error| format!("압축 명령을 쓰지 못했습니다: {error}"))?;
+
+    Ok(())
+}
+
+pub fn unregister_zip_extract() -> Result<(), String> {
+    unregister_key(ZIP_VERB)
+}
+
+pub fn unregister_compress() -> Result<(), String> {
+    unregister_key(COMPRESS_VERB)
+}
+
+fn unregister_key(key: &str) -> Result<(), String> {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    match hkcu.delete_subkey_all(key) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(format!("우클릭 메뉴를 지우지 못했습니다: {error}")),
@@ -39,7 +82,6 @@ pub fn unregister_zip_extract() -> Result<(), String> {
 }
 
 pub fn is_registered() -> bool {
-    RegKey::predef(HKEY_CURRENT_USER)
-        .open_subkey(ZIP_VERB)
-        .is_ok()
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    hkcu.open_subkey(ZIP_VERB).is_ok() && hkcu.open_subkey(COMPRESS_VERB).is_ok()
 }

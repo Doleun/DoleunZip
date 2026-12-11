@@ -6,14 +6,78 @@ use std::time::Duration;
 use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 
-use crate::archive::{self, Entry, Event, ZipTask};
+use crate::archive::{self, CompressOptions, CompressionLevel, Entry, Event, ZipTask};
 use crate::settings::Settings;
 use crate::{shell, theme, util};
 
+enum TaskKind {
+    Extract { dest: PathBuf },
+    Compress { dest: PathBuf },
+}
+
 struct TaskState {
     task: ZipTask,
-    dest: PathBuf,
+    kind: TaskKind,
     progress: u8,
+}
+
+struct CompressDialog {
+    open: bool,
+    paths: Vec<PathBuf>,
+    name: String,
+    location: String,
+    level: CompressionLevel,
+    password: String,
+    split_mb: Option<u64>,
+    advanced: bool,
+    error: Option<String>,
+}
+
+impl Default for CompressDialog {
+    fn default() -> Self {
+        Self {
+            open: false,
+            paths: Vec::new(),
+            name: String::new(),
+            location: String::new(),
+            level: CompressionLevel::Normal,
+            password: String::new(),
+            split_mb: None,
+            advanced: false,
+            error: None,
+        }
+    }
+}
+
+struct RenameDialog {
+    open: bool,
+    index: Option<usize>,
+    value: String,
+    error: Option<String>,
+}
+
+impl Default for RenameDialog {
+    fn default() -> Self {
+        Self {
+            open: false,
+            index: None,
+            value: String::new(),
+            error: None,
+        }
+    }
+}
+
+enum ExtractScope {
+    All,
+    Selected(Vec<usize>),
+}
+
+#[derive(Default)]
+struct PasswordDialog {
+    open: bool,
+    password: String,
+    error: Option<String>,
+    scope: Option<ExtractScope>,
 }
 
 pub struct App {
@@ -27,6 +91,10 @@ pub struct App {
     error: Option<String>,
     settings: Settings,
     settings_open: bool,
+    compress: CompressDialog,
+    rename: RenameDialog,
+    password: PasswordDialog,
+    delete_confirm: bool,
 }
 
 impl App {
@@ -34,6 +102,7 @@ impl App {
         cc: &eframe::CreationContext<'_>,
         initial: Option<PathBuf>,
         extract_paths: Vec<PathBuf>,
+        compress_paths: Vec<PathBuf>,
     ) -> Self {
         theme::apply(&cc.egui_ctx);
 
@@ -41,7 +110,7 @@ impl App {
         let mut error = None;
         if settings.shell_menu {
             if let Ok(exe) = std::env::current_exe() {
-                if let Err(register_error) = shell::register_zip_extract(&exe) {
+                if let Err(register_error) = shell::register_all(&exe) {
                     error = Some(register_error);
                 }
             }
@@ -58,6 +127,10 @@ impl App {
             error,
             settings,
             settings_open: false,
+            compress: CompressDialog::default(),
+            rename: RenameDialog::default(),
+            password: PasswordDialog::default(),
+            delete_confirm: false,
         };
 
         if let Some(path) = initial {
@@ -68,6 +141,8 @@ impl App {
             app.queue = extract_paths.into();
             app.auto_mode = true;
             app.start_next_auto();
+        } else if !compress_paths.is_empty() {
+            app.open_compress_dialog(compress_paths);
         }
 
         app
@@ -76,7 +151,7 @@ impl App {
     fn open_dialog(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .set_title("ZIP 파일 열기")
-            .add_filter("ZIP", &["zip"])
+            .add_filter("ZIP", &["zip", "001"])
             .pick_file()
         else {
             return;
@@ -90,8 +165,14 @@ impl App {
             .and_then(|extension| extension.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
+        let file_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let is_split = extension == "001" && file_name.ends_with(".zip.001");
 
-        if extension != "zip" {
+        if extension != "zip" && !is_split {
             self.archive = None;
             self.entries.clear();
             self.selected = None;
@@ -121,25 +202,77 @@ impl App {
         }
     }
 
+    fn refresh_archive(&mut self) {
+        let Some(path) = self.archive.clone() else {
+            return;
+        };
+        match archive::list(&path) {
+            Ok(entries) => {
+                self.entries = entries;
+                self.selected = None;
+                self.error = None;
+            }
+            Err(error) => {
+                self.entries.clear();
+                self.selected = None;
+                self.error = Some(error);
+            }
+        }
+    }
+
     fn start_extract(&mut self, selected_only: bool) {
         if self.task.is_some() {
             return;
         }
-        let Some(archive) = &self.archive else {
+        if self.archive.is_none() {
             return;
-        };
+        }
 
-        let destination = util::unique_extract_dir(archive);
         let selected = if selected_only {
             self.selected_indices()
         } else {
             None
         };
 
-        let task = archive::start_extract(archive.clone(), destination.clone(), selected);
+        let needs_password = match &selected {
+            Some(indices) => indices.iter().any(|index| {
+                self.entries
+                    .get(*index)
+                    .is_some_and(|entry| entry.encrypted)
+            }),
+            None => self.entries.iter().any(|entry| entry.encrypted),
+        };
+
+        if needs_password {
+            let scope = match selected {
+                Some(indices) => ExtractScope::Selected(indices),
+                None => ExtractScope::All,
+            };
+            self.password = PasswordDialog {
+                open: true,
+                password: String::new(),
+                error: None,
+                scope: Some(scope),
+            };
+            return;
+        }
+
+        self.start_extract_with(selected, None);
+    }
+
+    fn start_extract_with(&mut self, selected: Option<Vec<usize>>, password: Option<String>) {
+        if self.task.is_some() {
+            return;
+        }
+        let Some(path) = &self.archive else {
+            return;
+        };
+
+        let destination = util::unique_extract_dir(path);
+        let task = archive::start_extract(path.clone(), destination.clone(), selected, password);
         self.task = Some(TaskState {
             task,
-            dest: destination,
+            kind: TaskKind::Extract { dest: destination },
             progress: 0,
         });
         self.status.clear();
@@ -164,6 +297,82 @@ impl App {
         } else {
             Some(vec![selected])
         }
+    }
+
+    fn open_compress_dialog(&mut self, paths: Vec<PathBuf>) {
+        let first = paths.first().cloned().unwrap_or_default();
+        let name = first
+            .file_stem()
+            .or_else(|| first.file_name())
+            .and_then(|name| name.to_str())
+            .unwrap_or("압축파일")
+            .to_string();
+        let location = first
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
+
+        self.compress = CompressDialog {
+            open: true,
+            paths,
+            name,
+            location: location.to_string_lossy().to_string(),
+            level: CompressionLevel::Normal,
+            password: String::new(),
+            split_mb: None,
+            advanced: false,
+            error: None,
+        };
+        self.error = None;
+        self.status.clear();
+    }
+
+    fn start_compress(&mut self) {
+        let Some(paths) = (!self.compress.paths.is_empty()).then(|| self.compress.paths.clone())
+        else {
+            self.compress.error = Some("압축할 파일이나 폴더가 없습니다.".to_string());
+            return;
+        };
+
+        let mut name = self.compress.name.trim().to_string();
+        if name.to_ascii_lowercase().ends_with(".zip") {
+            name.truncate(name.len() - 4);
+            name = name.trim().to_string();
+        }
+        if name.is_empty() {
+            self.compress.error = Some("압축 파일 이름을 입력해 주세요.".to_string());
+            return;
+        }
+        if name.chars().any(|ch| {
+            matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || ch.is_control()
+        }) {
+            self.compress.error = Some("이름에 사용할 수 없는 문자가 있습니다.".to_string());
+            return;
+        }
+
+        let location = PathBuf::from(self.compress.location.trim());
+        if !location.is_dir() {
+            self.compress.error = Some("압축할 위치가 올바르지 않습니다.".to_string());
+            return;
+        }
+
+        let destination = unique_zip_destination(&location, &name);
+        let options = CompressOptions {
+            password: (!self.compress.password.is_empty()).then(|| self.compress.password.clone()),
+            split_mb: self.compress.split_mb,
+            level: self.compress.level,
+        };
+
+        let task = archive::start_compress(paths, destination.clone(), options);
+        self.task = Some(TaskState {
+            task,
+            kind: TaskKind::Compress { dest: destination },
+            progress: 0,
+        });
+        self.compress.open = false;
+        self.compress.error = None;
+        self.status.clear();
+        self.error = None;
     }
 
     fn start_next_auto(&mut self) {
@@ -213,20 +422,28 @@ impl App {
         if let Some(result) = done {
             if let Some(task) = self.task.take() {
                 match result {
-                    Ok(()) => {
-                        self.status = format!("풀기 완료: {}", task.dest.display());
-                        self.error = None;
-                        if self.auto_mode {
-                            self.start_next_auto();
+                    Ok(()) => match &task.kind {
+                        TaskKind::Extract { dest } => {
+                            self.status = format!("풀기 완료: {}", dest.display());
+                            self.error = None;
+                            if self.auto_mode {
+                                self.start_next_auto();
+                            }
                         }
-                    }
+                        TaskKind::Compress { dest } => {
+                            let open_path = first_archive_part(dest);
+                            self.status = format!("압축 완료: {}", open_path.display());
+                            self.error = None;
+                            self.open_archive(&open_path);
+                        }
+                    },
                     Err(error) if error == "취소됨" => {
-                        let _ = std::fs::remove_dir_all(&task.dest);
+                        cleanup_task(&task.kind);
                         self.status = "취소했습니다.".to_string();
                         self.error = None;
                     }
                     Err(error) => {
-                        let _ = std::fs::remove_dir_all(&task.dest);
+                        cleanup_task(&task.kind);
                         self.status.clear();
                         self.error = Some(error);
                         if self.auto_mode {
@@ -244,9 +461,101 @@ impl App {
         }
     }
 
+    fn open_rename_dialog(&mut self) {
+        let Some(index) = self.selected else {
+            return;
+        };
+        let Some(entry) = self.entries.get(index) else {
+            return;
+        };
+        if entry.is_dir {
+            self.error = Some("폴더 이름 변경은 지원하지 않습니다.".to_string());
+            return;
+        }
+        let name = entry
+            .name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(&entry.name)
+            .to_string();
+        self.rename = RenameDialog {
+            open: true,
+            index: Some(index),
+            value: name,
+            error: None,
+        };
+    }
+
+    fn apply_rename(&mut self) -> bool {
+        let Some(index) = self.rename.index else {
+            return false;
+        };
+        let Some(entry) = self.entries.get(index) else {
+            return false;
+        };
+        let new_leaf = self.rename.value.trim();
+        if new_leaf.is_empty()
+            || new_leaf.contains('/')
+            || new_leaf.contains('\\')
+            || new_leaf == ".."
+        {
+            self.rename.error = Some("파일 이름에는 경로를 넣을 수 없습니다.".to_string());
+            return false;
+        }
+
+        let parent = entry
+            .name
+            .rsplit_once(['/', '\\'])
+            .map(|(parent, _)| parent.to_string());
+        let new_name = match parent {
+            Some(parent) => format!("{parent}/{new_leaf}"),
+            None => new_leaf.to_string(),
+        };
+
+        let Some(archive_path) = self.archive.clone() else {
+            return false;
+        };
+        match archive::rename_entry(&archive_path, index, &new_name) {
+            Ok(()) => {
+                self.refresh_archive();
+                self.status = "이름을 바꿨습니다.".to_string();
+                self.rename = RenameDialog::default();
+                true
+            }
+            Err(error) => {
+                self.rename.error = Some(error);
+                false
+            }
+        }
+    }
+
+    fn delete_selected(&mut self) {
+        let Some(index) = self.selected else {
+            return;
+        };
+        let Some(archive_path) = self.archive.clone() else {
+            return;
+        };
+        let indices = self.selected_indices().unwrap_or_else(|| vec![index]);
+
+        match archive::delete_entries(&archive_path, &indices) {
+            Ok(()) => {
+                self.refresh_archive();
+                self.status = "ZIP에서 삭제했습니다.".to_string();
+                self.delete_confirm = false;
+            }
+            Err(error) => {
+                self.error = Some(error);
+                self.delete_confirm = false;
+            }
+        }
+    }
+
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         let mut open_clicked = false;
         let mut extract_clicked = false;
+        let mut delete_clicked = false;
+        let mut rename_clicked = false;
 
         egui::Panel::top("toolbar")
             .exact_size(44.0)
@@ -260,20 +569,35 @@ impl App {
                     open_clicked = ui
                         .add_enabled(
                             self.task.is_none(),
-                            egui::Button::new("열기").min_size(egui::vec2(72.0, 40.0)),
+                            egui::Button::new("열기").min_size(egui::vec2(64.0, 40.0)),
                         )
                         .clicked();
 
                     extract_clicked = ui
                         .add_enabled(
                             self.task.is_none() && self.archive.is_some(),
-                            egui::Button::new("풀기").min_size(egui::vec2(72.0, 40.0)),
+                            egui::Button::new("풀기").min_size(egui::vec2(64.0, 40.0)),
+                        )
+                        .clicked();
+
+                    let edit_enabled =
+                        self.task.is_none() && self.archive.is_some() && self.selected.is_some();
+                    delete_clicked = ui
+                        .add_enabled(
+                            edit_enabled,
+                            egui::Button::new("삭제").min_size(egui::vec2(64.0, 40.0)),
+                        )
+                        .clicked();
+                    rename_clicked = ui
+                        .add_enabled(
+                            edit_enabled,
+                            egui::Button::new("이름변경").min_size(egui::vec2(88.0, 40.0)),
                         )
                         .clicked();
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .add(egui::Button::new("설정").min_size(egui::vec2(72.0, 40.0)))
+                            .add(egui::Button::new("설정").min_size(egui::vec2(64.0, 40.0)))
                             .clicked()
                         {
                             self.settings_open = true;
@@ -287,6 +611,12 @@ impl App {
         }
         if extract_clicked {
             self.start_extract(true);
+        }
+        if delete_clicked {
+            self.delete_confirm = true;
+        }
+        if rename_clicked {
+            self.open_rename_dialog();
         }
     }
 
@@ -318,11 +648,15 @@ impl App {
                         ui.label(
                             egui::RichText::new(&self.status)
                                 .font(theme::regular(12.0))
-                                .color(if self.status.starts_with("풀기 완료") {
-                                    theme::SUCCESS
-                                } else {
-                                    theme::TEXT
-                                }),
+                                .color(
+                                    if self.status.starts_with("풀기 완료")
+                                        || self.status.starts_with("압축 완료")
+                                    {
+                                        theme::SUCCESS
+                                    } else {
+                                        theme::TEXT
+                                    },
+                                ),
                         );
                     }
 
@@ -492,6 +826,305 @@ impl App {
         }
     }
 
+    fn compress_window(&mut self, ctx: &egui::Context) {
+        if !self.compress.open {
+            return;
+        }
+
+        let mut open = self.compress.open;
+        let mut start = false;
+        let mut cancel = false;
+
+        egui::Window::new("압축하기")
+            .collapsible(false)
+            .resizable(false)
+            .default_width(440.0)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.label(theme::strong("압축 파일 이름", 18.0));
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.compress.name).desired_width(300.0),
+                    );
+                    ui.label(".zip");
+                });
+
+                ui.add_space(8.0);
+                ui.label(theme::strong("위치", 18.0));
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.compress.location)
+                            .desired_width(300.0),
+                    );
+                    if ui.button("찾기").clicked() {
+                        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                            self.compress.location = dir.to_string_lossy().to_string();
+                        }
+                    }
+                });
+
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.label("압축률");
+                    egui::ComboBox::from_id_salt("compression_level")
+                        .selected_text(level_label(self.compress.level))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut self.compress.level,
+                                CompressionLevel::Store,
+                                "저장 (압축 안 함)",
+                            );
+                            ui.selectable_value(
+                                &mut self.compress.level,
+                                CompressionLevel::Normal,
+                                "보통",
+                            );
+                            ui.selectable_value(
+                                &mut self.compress.level,
+                                CompressionLevel::Max,
+                                "최대",
+                            );
+                        });
+                });
+
+                ui.add_space(8.0);
+                ui.checkbox(&mut self.compress.advanced, "고급 (암호·분할)");
+
+                if self.compress.advanced {
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.label("암호");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.compress.password)
+                                .password(true)
+                                .desired_width(240.0)
+                                .hint_text("암호 없음"),
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("분할");
+                        egui::ComboBox::from_id_salt("split_size")
+                            .selected_text(split_label(self.compress.split_mb))
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(
+                                    &mut self.compress.split_mb,
+                                    None,
+                                    "사용 안 함",
+                                );
+                                ui.selectable_value(&mut self.compress.split_mb, Some(10), "10 MB");
+                                ui.selectable_value(&mut self.compress.split_mb, Some(50), "50 MB");
+                                ui.selectable_value(
+                                    &mut self.compress.split_mb,
+                                    Some(100),
+                                    "100 MB",
+                                );
+                                ui.selectable_value(
+                                    &mut self.compress.split_mb,
+                                    Some(500),
+                                    "500 MB",
+                                );
+                                ui.selectable_value(
+                                    &mut self.compress.split_mb,
+                                    Some(1024),
+                                    "1 GB",
+                                );
+                                ui.selectable_value(
+                                    &mut self.compress.split_mb,
+                                    Some(2048),
+                                    "2 GB",
+                                );
+                            });
+                    });
+                }
+
+                if let Some(error) = &self.compress.error {
+                    ui.add_space(4.0);
+                    ui.colored_label(theme::DANGER, error);
+                }
+
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button("취소").clicked() {
+                        cancel = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(egui::Button::new("압축").min_size(egui::vec2(72.0, 40.0)))
+                            .clicked()
+                        {
+                            start = true;
+                        }
+                    });
+                });
+            });
+
+        self.compress.open = open;
+        if cancel {
+            self.compress.open = false;
+        }
+        if start {
+            self.start_compress();
+        }
+    }
+
+    fn password_window(&mut self, ctx: &egui::Context) {
+        if !self.password.open {
+            return;
+        }
+
+        let mut open = self.password.open;
+        let mut apply = false;
+        let mut cancel = false;
+
+        egui::Window::new("암호 입력")
+            .collapsible(false)
+            .resizable(false)
+            .default_width(420.0)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.label("암호가 걸린 ZIP입니다. 암호를 입력해 주세요.");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.password.password)
+                        .password(true)
+                        .desired_width(300.0),
+                );
+                if let Some(error) = &self.password.error {
+                    ui.colored_label(theme::DANGER, error);
+                }
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button("취소").clicked() {
+                        cancel = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(egui::Button::new("풀기").min_size(egui::vec2(72.0, 40.0)))
+                            .clicked()
+                        {
+                            apply = true;
+                        }
+                    });
+                });
+            });
+
+        self.password.open = open;
+        if cancel {
+            self.password = PasswordDialog::default();
+            self.auto_mode = false;
+            self.queue.clear();
+            self.status = "취소했습니다.".to_string();
+        }
+        if apply {
+            if self.password.password.is_empty() {
+                self.password.error = Some("암호를 입력해 주세요.".to_string());
+            } else if let Some(scope) = self.password.scope.take() {
+                let password = self.password.password.clone();
+                self.password = PasswordDialog::default();
+                let selected = match scope {
+                    ExtractScope::All => None,
+                    ExtractScope::Selected(indices) => Some(indices),
+                };
+                self.start_extract_with(selected, Some(password));
+            }
+        }
+    }
+
+    fn rename_window(&mut self, ctx: &egui::Context) {
+        if !self.rename.open {
+            return;
+        }
+
+        let mut open = self.rename.open;
+        let mut apply = false;
+        let mut cancel = false;
+
+        egui::Window::new("이름 변경")
+            .collapsible(false)
+            .resizable(false)
+            .default_width(420.0)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.label("새 파일 이름");
+                ui.add(egui::TextEdit::singleline(&mut self.rename.value).desired_width(300.0));
+                if let Some(error) = &self.rename.error {
+                    ui.colored_label(theme::DANGER, error);
+                }
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button("취소").clicked() {
+                        cancel = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(egui::Button::new("변경").min_size(egui::vec2(72.0, 40.0)))
+                            .clicked()
+                        {
+                            apply = true;
+                        }
+                    });
+                });
+            });
+
+        self.rename.open = open;
+        if cancel {
+            self.rename = RenameDialog::default();
+        }
+        if apply {
+            self.apply_rename();
+        }
+    }
+
+    fn delete_window(&mut self, ctx: &egui::Context) {
+        if !self.delete_confirm {
+            return;
+        }
+
+        let name = self
+            .selected
+            .and_then(|index| self.entries.get(index))
+            .map(Entry::display_name)
+            .unwrap_or_default();
+        let mut open = self.delete_confirm;
+        let mut apply = false;
+        let mut cancel = false;
+
+        egui::Window::new("ZIP에서 삭제")
+            .collapsible(false)
+            .resizable(false)
+            .default_width(420.0)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.label(format!("'{name}'을(를) ZIP에서 삭제할까요?"));
+                ui.label(
+                    egui::RichText::new("원본 ZIP 파일이 다시 작성됩니다.")
+                        .font(theme::regular(13.0))
+                        .color(theme::TEXT_MUTED),
+                );
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button("취소").clicked() {
+                        cancel = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(egui::Button::new("삭제").min_size(egui::vec2(72.0, 40.0)))
+                            .clicked()
+                        {
+                            apply = true;
+                        }
+                    });
+                });
+            });
+
+        self.delete_confirm = open;
+        if cancel {
+            self.delete_confirm = false;
+        }
+        if apply {
+            self.delete_selected();
+        }
+    }
+
     fn settings_window(&mut self, ctx: &egui::Context) {
         if !self.settings_open {
             return;
@@ -510,15 +1143,18 @@ impl App {
 
                 let mut shell_menu = self.settings.shell_menu;
                 if ui
-                    .checkbox(&mut shell_menu, "우클릭 메뉴에 \"여기에 풀기\" 추가")
+                    .checkbox(
+                        &mut shell_menu,
+                        "우클릭 메뉴 (여기에 풀기 · DoleunZip으로 압축)",
+                    )
                     .changed()
                 {
                     let result = if shell_menu {
                         std::env::current_exe()
                             .map_err(|error| format!("실행 파일 경로를 찾지 못했습니다: {error}"))
-                            .and_then(|exe| shell::register_zip_extract(&exe))
+                            .and_then(|exe| shell::register_all(&exe))
                     } else {
-                        shell::unregister_zip_extract()
+                        shell::unregister_all()
                     };
 
                     match result {
@@ -573,6 +1209,84 @@ impl eframe::App for App {
         self.top_bar(ui);
         self.status_bar(ui);
         self.central(ui);
+        self.compress_window(&ctx);
+        self.password_window(&ctx);
+        self.rename_window(&ctx);
+        self.delete_window(&ctx);
         self.settings_window(&ctx);
+    }
+}
+
+fn first_archive_part(dest: &Path) -> PathBuf {
+    let part = PathBuf::from(format!("{}.001", dest.display()));
+    if part.is_file() {
+        part
+    } else {
+        dest.to_path_buf()
+    }
+}
+
+fn cleanup_task(kind: &TaskKind) {
+    match kind {
+        TaskKind::Extract { dest } => {
+            let _ = std::fs::remove_dir_all(dest);
+        }
+        TaskKind::Compress { dest } => remove_archive_parts(dest),
+    }
+}
+
+fn remove_archive_parts(dest: &Path) {
+    let _ = std::fs::remove_file(dest);
+
+    let Some(parent) = dest.parent() else {
+        return;
+    };
+    let Some(name) = dest.file_name().and_then(|name| name.to_str()) else {
+        return;
+    };
+    let prefix = format!("{name}.");
+
+    if let Ok(entries) = std::fs::read_dir(parent) {
+        for entry in entries.flatten() {
+            let file_name = entry.file_name();
+            let file_name = file_name.to_string_lossy();
+            if file_name.starts_with(&prefix) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
+fn unique_zip_destination(location: &Path, name: &str) -> PathBuf {
+    let base = location.join(format!("{name}.zip"));
+    let first_part = PathBuf::from(format!("{}.001", base.display()));
+    if !base.exists() && !first_part.exists() {
+        return base;
+    }
+
+    for index in 2..10_000 {
+        let candidate = location.join(format!("{name} ({index}).zip"));
+        let part = PathBuf::from(format!("{}.001", candidate.display()));
+        if !candidate.exists() && !part.exists() {
+            return candidate;
+        }
+    }
+
+    location.join(format!("{name} (새 파일).zip"))
+}
+
+fn level_label(level: CompressionLevel) -> String {
+    match level {
+        CompressionLevel::Store => "저장 (압축 안 함)".to_string(),
+        CompressionLevel::Normal => "보통".to_string(),
+        CompressionLevel::Max => "최대".to_string(),
+    }
+}
+
+fn split_label(value: Option<u64>) -> String {
+    match value {
+        None => "사용 안 함".to_string(),
+        Some(mb) if mb >= 1024 => format!("{} GB", mb / 1024),
+        Some(mb) => format!("{mb} MB"),
     }
 }
