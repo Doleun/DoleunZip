@@ -18,16 +18,27 @@ const COALESCE_MAX: Duration = Duration::from_secs(8);
 const COALESCE_RETRY: Duration = Duration::from_millis(25);
 const COALESCE_TRIES: usize = 120;
 
+#[derive(Debug, Clone)]
+pub struct BatchItem {
+    pub paths: Vec<PathBuf>,
+    pub destination: PathBuf,
+}
+
 pub fn compress_now(paths: Vec<PathBuf>) -> Result<usize, String> {
+    match collect_paths(paths)? {
+        Some(paths) => compress_batch(paths),
+        None => Ok(0),
+    }
+}
+
+/// 여러 프로세스가 보낸 경로를 모은다. 이미 다른 프로세스가 모으는 중이면 `None`.
+pub fn collect_paths(paths: Vec<PathBuf>) -> Result<Option<Vec<PathBuf>>, String> {
     let paths = dedupe_existing(paths);
     if paths.is_empty() {
         return Err("압축할 항목을 찾지 못했습니다.".to_string());
     }
 
-    match coalesce(paths)? {
-        Some(paths) => compress_batch(paths),
-        None => Ok(0),
-    }
+    coalesce(paths)
 }
 
 /// 탐색기는 다중 선택 시 파일마다 프로세스를 하나씩 띄운다.
@@ -138,27 +149,15 @@ fn path_key(path: &Path) -> String {
 }
 
 fn compress_batch(paths: Vec<PathBuf>) -> Result<usize, String> {
-    let mut groups: BTreeMap<String, (PathBuf, Vec<PathBuf>)> = BTreeMap::new();
-    for path in paths {
-        let parent = absolute_parent(&path);
-        groups
-            .entry(parent.to_string_lossy().to_ascii_lowercase())
-            .or_insert_with(|| (parent, Vec::new()))
-            .1
-            .push(path);
-    }
+    let items = plan_batch(paths)?;
 
     let mut completed = 0usize;
     let mut errors = Vec::new();
-    for (_, (parent, items)) in groups {
-        let result = if items.len() == 1 {
-            compress_one(&items[0])
-        } else {
-            compress_group(&parent, &items)
-        };
-        match result {
+    for item in items {
+        let label = item.destination.display().to_string();
+        match compress_to(item.paths, item.destination) {
             Ok(()) => completed += 1,
-            Err(error) => errors.push(format!("{}: {error}", parent.display())),
+            Err(error) => errors.push(format!("{label}: {error}")),
         }
     }
 
@@ -169,12 +168,48 @@ fn compress_batch(paths: Vec<PathBuf>) -> Result<usize, String> {
     }
 }
 
+pub fn plan_batch(paths: Vec<PathBuf>) -> Result<Vec<BatchItem>, String> {
+    let mut groups: BTreeMap<String, (PathBuf, Vec<PathBuf>)> = BTreeMap::new();
+    for path in dedupe_existing(paths) {
+        let parent = absolute_parent(&path);
+        groups
+            .entry(parent.to_string_lossy().to_ascii_lowercase())
+            .or_insert_with(|| (parent, Vec::new()))
+            .1
+            .push(path);
+    }
+
+    if groups.is_empty() {
+        return Err("압축할 항목을 찾지 못했습니다.".to_string());
+    }
+
+    let mut items = Vec::with_capacity(groups.len());
+    for (_, (parent, paths)) in groups {
+        let destination = if paths.len() == 1 {
+            single_destination(&paths[0])?
+        } else {
+            let name = group_name(&parent);
+            unique_zip_destination(&parent, name)
+        };
+        items.push(BatchItem { paths, destination });
+    }
+    Ok(items)
+}
+
+fn group_name(parent: &Path) -> &str {
+    parent
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .unwrap_or("선택한 항목")
+}
+
 fn absolute_parent(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     absolute.parent().map(Path::to_path_buf).unwrap_or(absolute)
 }
 
-fn compress_one(path: &Path) -> Result<(), String> {
+fn single_destination(path: &Path) -> Result<PathBuf, String> {
     let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
         return Err("이름을 찾지 못했습니다.".to_string());
     };
@@ -187,18 +222,7 @@ fn compress_one(path: &Path) -> Result<(), String> {
             .to_string()
     };
     let location = path.parent().unwrap_or_else(|| Path::new("."));
-    let destination = unique_zip_destination(location, &name);
-    compress_to(vec![path.to_path_buf()], destination)
-}
-
-fn compress_group(parent: &Path, items: &[PathBuf]) -> Result<(), String> {
-    let name = parent
-        .file_name()
-        .and_then(|name| name.to_str())
-        .filter(|name| !name.is_empty())
-        .unwrap_or("선택한 항목");
-    let destination = unique_zip_destination(parent, name);
-    compress_to(items.to_vec(), destination)
+    Ok(unique_zip_destination(location, &name))
 }
 
 fn compress_to(paths: Vec<PathBuf>, destination: PathBuf) -> Result<(), String> {
@@ -217,7 +241,7 @@ fn compress_to(paths: Vec<PathBuf>, destination: PathBuf) -> Result<(), String> 
 fn wait_for(task: &ZipTask) -> Result<(), String> {
     loop {
         match task.rx.recv() {
-            Ok(Event::Progress(_)) => {}
+            Ok(Event::Progress(_)) | Ok(Event::Entry(_)) | Ok(Event::EntryProgress(_)) => {}
             Ok(Event::Done(result)) => return result,
             Err(_) => return Err("압축 작업이 중단되었습니다.".to_string()),
         }

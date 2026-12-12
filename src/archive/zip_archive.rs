@@ -13,6 +13,8 @@ use super::path_guard::safe_relative_path;
 #[derive(Debug)]
 pub enum Event {
     Progress(u8),
+    Entry(String),
+    EntryProgress(u8),
     Done(Result<(), String>),
 }
 
@@ -288,15 +290,19 @@ fn extract_inner(
     let mut processed = 0u64;
     let mut last_percent = 0u8;
 
-    for (index, relative, is_dir, _) in plan {
+    for (index, relative, is_dir, size) in plan {
         if cancel.load(Ordering::SeqCst) {
             return Err("취소됨".to_string());
         }
+
+        let display_name = relative.to_string_lossy().replace('\\', "/");
+        let _ = tx.send(Event::Entry(display_name));
 
         let output = destination.join(&relative);
         if is_dir {
             fs::create_dir_all(&output)
                 .map_err(|error| format!("폴더를 만들지 못했습니다: {error}"))?;
+            let _ = tx.send(Event::EntryProgress(100));
             continue;
         }
 
@@ -317,6 +323,8 @@ fn extract_inner(
             .map_err(|error| format!("파일을 만들지 못했습니다: {error}"))?;
 
         let mut buffer = [0u8; 64 * 1024];
+        let mut entry_processed = 0u64;
+        let mut entry_percent_last = 0u8;
         loop {
             if cancel.load(Ordering::SeqCst) {
                 return Err("취소됨".to_string());
@@ -339,7 +347,19 @@ fn extract_inner(
                 last_percent = percent;
                 let _ = tx.send(Event::Progress(percent));
             }
+
+            entry_processed += read as u64;
+            let entry_percent = if size == 0 {
+                100
+            } else {
+                ((entry_processed.saturating_mul(100) / size).min(100)) as u8
+            };
+            if entry_percent != entry_percent_last {
+                entry_percent_last = entry_percent;
+                let _ = tx.send(Event::EntryProgress(entry_percent));
+            }
         }
+        let _ = tx.send(Event::EntryProgress(100));
     }
 
     let _ = tx.send(Event::Progress(100));
@@ -414,6 +434,9 @@ fn create_inner(
             return Err("취소됨".to_string());
         }
 
+        let display_name = input.name.trim_end_matches('/').to_string();
+        let _ = tx.send(Event::Entry(display_name));
+
         if input.is_dir {
             let mut options = zip::write::SimpleFileOptions::default();
             if let Ok(metadata) = fs::metadata(&input.source) {
@@ -424,6 +447,7 @@ fn create_inner(
             writer
                 .add_directory(input.name, options)
                 .map_err(|error| format!("ZIP 폴더 항목을 쓰지 못했습니다: {error}"))?;
+            let _ = tx.send(Event::EntryProgress(100));
             continue;
         }
 
@@ -460,6 +484,8 @@ fn create_inner(
         let mut source = fs::File::open(&input.source)
             .map_err(|error| format!("파일을 열지 못했습니다: {error}"))?;
         let mut buffer = [0u8; 64 * 1024];
+        let mut entry_processed = 0u64;
+        let mut entry_percent_last = 0u8;
         loop {
             if cancel.load(Ordering::SeqCst) {
                 return Err("취소됨".to_string());
@@ -483,7 +509,19 @@ fn create_inner(
                 last_percent = percent;
                 let _ = tx.send(Event::Progress(percent));
             }
+
+            entry_processed += read as u64;
+            let entry_percent = if input.size == 0 {
+                100
+            } else {
+                ((entry_processed.saturating_mul(100) / input.size).min(100)) as u8
+            };
+            if entry_percent != entry_percent_last {
+                entry_percent_last = entry_percent;
+                let _ = tx.send(Event::EntryProgress(entry_percent));
+            }
         }
+        let _ = tx.send(Event::EntryProgress(100));
     }
 
     let mut inner = writer
@@ -797,7 +835,7 @@ mod tests {
     fn wait_for(task: &ZipTask) -> Result<(), String> {
         for _ in 0..600 {
             match task.rx.recv_timeout(Duration::from_millis(100)) {
-                Ok(Event::Progress(_)) => {}
+                Ok(Event::Progress(_)) | Ok(Event::Entry(_)) | Ok(Event::EntryProgress(_)) => {}
                 Ok(Event::Done(done)) => return done,
                 Err(_) => {}
             }

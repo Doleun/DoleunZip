@@ -124,8 +124,10 @@ fn extract_inner(
             };
 
             let output = destination.join(relative);
+            let _ = tx.send(Event::Entry(entry.name.clone()));
             if entry.is_directory {
                 fs::create_dir_all(&output)?;
+                let _ = tx.send(Event::EntryProgress(100));
                 return Ok(true);
             }
 
@@ -134,6 +136,8 @@ fn extract_inner(
             }
             let mut file = fs::File::create(&output)?;
             let mut buffer = [0u8; 64 * 1024];
+            let mut entry_processed = 0u64;
+            let mut entry_percent_last = 0u8;
             loop {
                 if cancel.load(Ordering::SeqCst) {
                     return Err(sevenz_rust2::Error::from(io::Error::new(
@@ -156,7 +160,19 @@ fn extract_inner(
                     last_percent = percent;
                     let _ = tx.send(Event::Progress(percent));
                 }
+
+                entry_processed = entry_processed.saturating_add(read as u64);
+                let entry_percent = if entry.size == 0 {
+                    100
+                } else {
+                    (entry_processed.saturating_mul(100) / entry.size).min(100) as u8
+                };
+                if entry_percent != entry_percent_last {
+                    entry_percent_last = entry_percent;
+                    let _ = tx.send(Event::EntryProgress(entry_percent));
+                }
             }
+            let _ = tx.send(Event::EntryProgress(100));
 
             Ok(true)
         })
@@ -231,7 +247,7 @@ mod tests {
     fn wait_for(task: &ZipTask) -> Result<(), String> {
         for _ in 0..600 {
             match task.rx.recv_timeout(std::time::Duration::from_millis(100)) {
-                Ok(Event::Progress(_)) => {}
+                Ok(Event::Progress(_)) | Ok(Event::Entry(_)) | Ok(Event::EntryProgress(_)) => {}
                 Ok(Event::Done(done)) => return done,
                 Err(_) => {}
             }
