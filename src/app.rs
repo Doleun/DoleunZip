@@ -1501,9 +1501,11 @@ impl App {
                                 let index = row.index();
                                 if show_parent && index == 0 {
                                     row.col(|ui| {
+                                        let row_rect = ui.max_rect();
+                                        let icon_center_y = row_rect.center().y;
                                         ui.horizontal(|ui| {
                                             ui.spacing_mut().item_spacing.x = 4.0;
-                                            draw_icon(ui, IconKind::Up);
+                                            draw_icon_at(ui, IconKind::Up, icon_center_y);
                                             ui.label(
                                                 egui::RichText::new("..")
                                                     .font(theme::regular(13.0)),
@@ -1535,15 +1537,17 @@ impl App {
                                     let editing =
                                         rename_index.is_some() && rename_index == item.entry_index;
                                     let row_rect = ui.max_rect();
+                                    let icon_center_y = row_rect.center().y;
                                     ui.horizontal(|ui| {
                                         ui.spacing_mut().item_spacing.x = 4.0;
-                                        draw_icon(
+                                        draw_icon_at(
                                             ui,
                                             if item.is_dir {
                                                 IconKind::Folder
                                             } else {
                                                 IconKind::File
                                             },
+                                            icon_center_y,
                                         );
                                         let name_left = ui.cursor().min.x;
 
@@ -2366,7 +2370,19 @@ enum IconKind {
 
 fn draw_icon(ui: &mut egui::Ui, kind: IconKind) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
-    let painter = ui.painter();
+    paint_icon(ui.painter(), rect, kind);
+}
+
+/// 아이콘은 16x16 이지만, 가로 행 안에서 아이콘 상자가 행 중심보다
+/// 아래에 놓이므로 행 중심선에 맞춰 그린다.
+fn draw_icon_at(ui: &mut egui::Ui, kind: IconKind, center_y: f32) {
+    let (slot, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+    let rect =
+        egui::Rect::from_center_size(egui::pos2(slot.center().x, center_y), slot.size());
+    paint_icon(ui.painter(), rect, kind);
+}
+
+fn paint_icon(painter: &egui::Painter, rect: egui::Rect, kind: IconKind) {
     let muted = theme::text_muted();
     let stroke = egui::Stroke::new(1.0, muted);
     let fill = theme::surface_2();
@@ -2375,11 +2391,11 @@ fn draw_icon(ui: &mut egui::Ui, kind: IconKind) {
     match kind {
         IconKind::Folder => {
             let tab = egui::Rect::from_min_max(
-                rect.min + egui::vec2(1.0, 2.0),
-                rect.min + egui::vec2(8.0, 6.0),
+                rect.min + egui::vec2(1.0, 1.0),
+                rect.min + egui::vec2(8.0, 5.0),
             );
             let body = egui::Rect::from_min_max(
-                rect.min + egui::vec2(1.0, 4.0),
+                rect.min + egui::vec2(1.0, 3.0),
                 rect.max - egui::vec2(1.0, 1.0),
             );
             let tab_radius = egui::CornerRadius {
@@ -2440,7 +2456,7 @@ fn draw_icon(ui: &mut egui::Ui, kind: IconKind) {
         IconKind::Archive => {
             let box_rect = egui::Rect::from_min_max(
                 rect.min + egui::vec2(2.0, 2.0),
-                rect.max - egui::vec2(2.0, 1.0),
+                rect.max - egui::vec2(2.0, 2.0),
             );
             painter.rect_filled(box_rect, egui::CornerRadius::same(2), fill);
             painter.rect_stroke(
@@ -2472,7 +2488,7 @@ fn draw_icon(ui: &mut egui::Ui, kind: IconKind) {
             let top = rect.top() + 4.0;
             painter.line_segment(
                 [
-                    egui::pos2(center.x, rect.bottom() - 3.0),
+                    egui::pos2(center.x, rect.bottom() - 4.0),
                     egui::pos2(center.x, top),
                 ],
                 stroke,
