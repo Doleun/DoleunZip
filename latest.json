@@ -1,6 +1,6 @@
 {
-    "version": "0.4.7",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.7/DoleunZip-0.4.7-setup.exe?v=01496006",
-    "sha256": "01496006272b49dc741575f82247d19215b2352797fcda40deba7abba175ae7a",
-    "notes": "0.4.7: 정보/설정 창 분리, 다이얼로그 가운데 정렬"
+    "version": "0.4.8",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.8/DoleunZip-0.4.8-setup.exe?v=a11c8add",
+    "sha256": "a11c8add25af40b4f00b3b0fa197eb7f9b0b720ad2f3afab95ff64115dc04d9d",
+    "notes": "0.4.8: 시작 시 Windows 타이틀바 테마 지연 수정"
 }
