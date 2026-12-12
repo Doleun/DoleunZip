@@ -117,6 +117,7 @@ pub struct App {
     compact_done: bool,
     close_at: Option<Instant>,
     centered: bool,
+    window_focused: bool,
     mode: LaunchMode,
     status: String,
     error: Option<String>,
@@ -190,6 +191,7 @@ impl App {
             compact_done: false,
             close_at: None,
             centered: false,
+            window_focused: false,
             mode,
             status: String::new(),
             error,
@@ -2008,6 +2010,19 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+
+        // 첫 프레임에는 창이 아직 포커스를 받기 전이라 Windows 타이틀바가
+        // 이전 테마 색으로 남는다. 포커스를 받은 뒤 한 번 더 알려 강제로 다시 그린다.
+        let focused = ctx.input(|input| input.viewport().focused.unwrap_or(false));
+        if focused && !self.window_focused {
+            ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(if theme::is_dark() {
+                egui::SystemTheme::Dark
+            } else {
+                egui::SystemTheme::Light
+            }));
+        }
+        self.window_focused = focused;
+
         self.poll_task(&ctx);
         self.poll_instance();
         if self.compact {

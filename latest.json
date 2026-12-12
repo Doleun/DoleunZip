@@ -1,6 +1,6 @@
 {
-    "version": "0.4.8",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.8/DoleunZip-0.4.8-setup.exe?v=a11c8add",
-    "sha256": "a11c8add25af40b4f00b3b0fa197eb7f9b0b720ad2f3afab95ff64115dc04d9d",
-    "notes": "0.4.8: 시작 시 Windows 타이틀바 테마 지연 수정"
+    "version": "0.4.9",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.9/DoleunZip-0.4.9-setup.exe?v=30153a76",
+    "sha256": "30153a7664d348c227693c0be3e5c1d51dce72b952e9c86eb838948ca37e3ac6",
+    "notes": "0.4.9: 첫 실행 시 Windows 타이틀바 테마 재적용"
 }
