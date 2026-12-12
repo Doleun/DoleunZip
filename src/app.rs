@@ -1499,9 +1499,9 @@ impl App {
                                 row.col(|ui| {
                                     let editing =
                                         rename_index.is_some() && rename_index == item.entry_index;
+                                    let row_rect = ui.max_rect();
                                     ui.horizontal(|ui| {
-                                        ui.spacing_mut().item_spacing.x =
-                                            if editing { 2.0 } else { 4.0 };
+                                        ui.spacing_mut().item_spacing.x = 4.0;
                                         draw_icon(
                                             ui,
                                             if item.is_dir {
@@ -1510,8 +1510,9 @@ impl App {
                                                 IconKind::File
                                             },
                                         );
+                                        let name_left = ui.cursor().min.x;
+
                                         if editing {
-                                            ui.spacing_mut().interact_size.y = 22.0;
                                             let edit_id = ui.make_persistent_id((
                                                 "inline_rename",
                                                 item.entry_index,
@@ -1525,41 +1526,55 @@ impl App {
                                                 )
                                                 .size()
                                                 .x;
-                                            let frame = egui::Frame::new()
-                                                .fill(theme::surface())
-                                                .stroke(egui::Stroke::new(1.0, theme::PRIMARY))
-                                                .corner_radius(egui::CornerRadius::same(2))
-                                                .inner_margin(egui::Margin::symmetric(2, 0));
-                                            let mut output = egui::TextEdit::singleline(
-                                                &mut rename_text,
-                                            )
-                                            .id(edit_id)
-                                            .font(theme::regular(13.0))
-                                            .margin(egui::Margin::same(0))
-                                            .vertical_align(egui::Align::Center)
-                                            .desired_width(
-                                                (text_width + 10.0)
-                                                    .clamp(48.0, ui.available_width()),
-                                            )
-                                            .frame(frame)
-                                            .show(ui);
+                                            let box_left = name_left - 4.0;
+                                            let box_width = (text_width + 8.0).clamp(
+                                                48.0,
+                                                (row_rect.right() - box_left).max(48.0),
+                                            );
+                                            let edit_rect = egui::Rect::from_min_size(
+                                                egui::pos2(box_left, row_rect.top()),
+                                                egui::vec2(box_width, row_rect.height()),
+                                            );
+                                            let painter = ui.painter();
+                                            painter.rect_filled(
+                                                edit_rect,
+                                                egui::CornerRadius::same(2),
+                                                theme::surface(),
+                                            );
+                                            painter.rect_stroke(
+                                                edit_rect,
+                                                egui::CornerRadius::same(2),
+                                                egui::Stroke::new(1.0, theme::PRIMARY),
+                                                egui::StrokeKind::Inside,
+                                            );
+                                            let response = ui.put(
+                                                edit_rect,
+                                                egui::TextEdit::singleline(&mut rename_text)
+                                                    .id(edit_id)
+                                                    .font(theme::regular(13.0))
+                                                    .margin(egui::Margin::symmetric(4, 0))
+                                                    .frame(egui::Frame::NONE),
+                                            );
                                             if rename_focus {
-                                                output.response.request_focus();
-                                                output.state.cursor.set_char_range(Some(
-                                                    egui::text::CCursorRange::two(
-                                                        egui::text::CCursor::new(0),
-                                                        egui::text::CCursor::new(
-                                                            rename_text.chars().count(),
+                                                response.request_focus();
+                                                if let Some(mut state) =
+                                                    egui::text_edit::TextEditState::load(
+                                                        ui.ctx(),
+                                                        edit_id,
+                                                    )
+                                                {
+                                                    state.cursor.set_char_range(Some(
+                                                        egui::text::CCursorRange::two(
+                                                            egui::text::CCursor::new(0),
+                                                            egui::text::CCursor::new(
+                                                                rename_text.chars().count(),
+                                                            ),
                                                         ),
-                                                    ),
-                                                ));
-                                                output.state.store(
-                                                    ui.ctx(),
-                                                    output.response.id,
-                                                );
+                                                    ));
+                                                    state.store(ui.ctx(), edit_id);
+                                                }
                                                 rename_focus = false;
                                             }
-                                            let response = output.response;
                                             if response.has_focus() {
                                                 rename_had_focus = true;
                                             }
@@ -1572,26 +1587,38 @@ impl App {
                                                 commit_rename = true;
                                             }
                                         } else {
-                                            let response = ui
-                                                .vertical(|ui| {
-                                                    ui.spacing_mut().item_spacing.y = 0.0;
-                                                    let response = ui.add(
-                                                        egui::Label::new(
-                                                            egui::RichText::new(
-                                                                item.display_name(),
-                                                            )
-                                                            .font(theme::regular(13.0)),
-                                                        )
-                                                        .selectable(false)
-                                                        .sense(egui::Sense::click())
-                                                        .wrap_mode(
-                                                            egui::TextWrapMode::Truncate,
-                                                        ),
-                                                    );
-                                                    ui.add_space(4.0);
-                                                    response
-                                                })
-                                                .inner;
+                                            let name_rect = egui::Rect::from_min_max(
+                                                egui::pos2(name_left, row_rect.top()),
+                                                egui::pos2(
+                                                    row_rect.right(),
+                                                    row_rect.bottom(),
+                                                ),
+                                            );
+                                            let response = ui.interact(
+                                                name_rect,
+                                                ui.id().with(("name", item.path.as_str())),
+                                                egui::Sense::click(),
+                                            );
+                                            let galley = egui::WidgetText::from(
+                                                egui::RichText::new(item.display_name())
+                                                    .font(theme::regular(13.0)),
+                                            )
+                                            .into_galley(
+                                                ui,
+                                                Some(egui::TextWrapMode::Truncate),
+                                                name_rect.width(),
+                                                egui::TextStyle::Body,
+                                            );
+                                            let text_pos = egui::pos2(
+                                                name_rect.left(),
+                                                name_rect.center().y - galley.size().y / 2.0,
+                                            );
+                                            ui.painter().galley(
+                                                text_pos,
+                                                galley,
+                                                theme::text(),
+                                            );
+
                                             if response.clicked() {
                                                 if item.is_dir {
                                                     clicked_folder_row =

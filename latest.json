@@ -1,6 +1,6 @@
 {
-    "version": "0.4.14",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.14/DoleunZip-0.4.14-setup.exe?v=6091dba8",
-    "sha256": "6091dba85afe6a10d3652c4eb0ba5330761ccd77338f09d9446e203a8c1a90aa",
-    "notes": "0.4.14: 목록/편집 텍스트 세로 가운데 정렬"
+    "version": "0.4.15",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.15/DoleunZip-0.4.15-setup.exe?v=e4a73381",
+    "sha256": "e4a73381fcc3f311225ca513a04b1d15c2a384e24562b9f2784876477a7f8ff6",
+    "notes": "0.4.15: 목록/편집 텍스트 정확한 중앙 정렬"
 }
