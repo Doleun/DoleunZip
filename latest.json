@@ -1,6 +1,6 @@
 {
-    "version": "0.4.2",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.2/DoleunZip-0.4.2-setup.exe?v=58bce346",
-    "sha256": "58bce3461dadba39c94ea68fd627319b4006d035def96205731ee25850578e23",
-    "notes": "0.4.2: 파일을 선택해도 '폴더명으로 압축' 메뉴 표시"
+    "version": "0.4.3",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.3/DoleunZip-0.4.3-setup.exe?v=3ae6f5cb",
+    "sha256": "3ae6f5cb1fddf5055c36bbe73980e0e5676d514cc75a044965ceb8fe4a6cde33",
+    "notes": "0.4.3: 여러 파일을 선택하면 하나의 ZIP으로 묶습니다"
 }

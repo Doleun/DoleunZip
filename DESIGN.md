@@ -119,19 +119,21 @@
 3. 이름·위치·압축률·암호·분할을 정한다.
 4. 진행률과 함께 ZIP이 생긴다.
 
-> 폴더를 우클릭해 **"폴더명으로 압축"**을 고르면 앱 창 없이 `<폴더명>.zip`을 바로 만든다.
+> 폴더/파일을 우클릭해 **"폴더명으로 압축"**을 고르면 앱 창 없이 바로 만든다.
+> 한 항목이면 `<항목명>.zip`, 여러 항목을 선택하면 `<현재 폴더명>.zip` 하나에 모아 넣는다.
 
 ### 1.5 우클릭 메뉴 · 파일 연결 (HKCU, 관리자 권한 없음)
 
 | 대상 | 키 | 명령 |
 |---|---|---|
-| ZIP 우클릭 풀기 | `HKCU\Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract` | `"<exe>" --extract %*` |
+| ZIP 우클릭 풀기 | `HKCU\Software\Classes\SystemFileAssociations\.zip\shell\DoleunZip.Extract` | `"<exe>" --extract "%1" %*` |
 | 7z 우클릭 풀기 | `...\.7z\shell\DoleunZip.Extract` | `"<exe>" --extract "%1" %*` |
 | 우클릭 압축 | `HKCU\Software\Classes\AllFileSystemObjects\shell\DoleunZip.Compress` | `"<exe>" --compress "%1" %*` |
 | 폴더명으로 압축 | `HKCU\Software\Classes\AllFileSystemObjects\shell\DoleunZip.CompressNow` | `"<exe>" --compress-now "%1" %*` |
 | .zip 연결 | `HKCU\Software\Classes\.zip` → `DoleunZip.zip` | `"<exe>" "%1"` |
 
 - `MultiSelectModel=Player`로 여러 항목을 한 번에 받는다. (레거시 한계 100개 — BACKLOG)
+- 탐색기는 다중 선택 시 파일마다 프로세스를 띄우므로, `--compress-now`는 로컬 소켓으로 잠깐 모아 하나의 ZIP으로 묶는다.
 - 등록/해제는 앱 설정에서 토글한다.
 - **COM 셸 확장 DLL을 만들지 않는다.**
 - `.rar`은 1차에서 등록하지 않는다.
