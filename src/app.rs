@@ -216,6 +216,10 @@ impl App {
                 if let Some(path) = initial {
                     app.open_archive(&path);
                 }
+                #[cfg(debug_assertions)]
+                if let Some(folder) = std::env::var_os("DOLEUNZIP_OPEN_FOLDER") {
+                    app.navigate_to(folder.to_string_lossy().to_string());
+                }
             }
             LaunchMode::Extract => {
                 if extract_paths.is_empty() {
@@ -1295,12 +1299,6 @@ impl App {
 
                 let mut go_up = false;
                 ui.horizontal(|ui| {
-                    go_up = ui
-                        .add_enabled(
-                            !self.current_folder.is_empty(),
-                            egui::Button::new("↑ 상위").small(),
-                        )
-                        .clicked();
                     let path = if self.current_folder.is_empty() {
                         "루트".to_string()
                     } else {
@@ -1314,18 +1312,14 @@ impl App {
                 });
                 ui.separator();
 
-                if go_up {
-                    let parent = browse::parent_path(&self.current_folder).to_string();
-                    self.navigate_to(parent);
-                }
-
                 let rows = self
                     .folder_tree
                     .as_ref()
                     .map(|tree| tree.rows(&self.entries, &self.current_folder))
                     .unwrap_or_default();
+                let show_parent = !self.current_folder.is_empty();
 
-                if rows.is_empty() {
+                if rows.is_empty() && self.current_folder.is_empty() {
                     ui.vertical_centered(|ui| {
                         ui.add_space(40.0);
                         ui.label(
@@ -1364,9 +1358,33 @@ impl App {
                             });
                         })
                         .body(|body| {
-                            body.rows(24.0, rows.len(), |mut row| {
+                            body.rows(24.0, rows.len() + usize::from(show_parent), |mut row| {
                                 let index = row.index();
-                                let item = &rows[index];
+                                if show_parent && index == 0 {
+                                    row.col(|ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 4.0;
+                                            draw_icon(ui, IconKind::Up);
+                                            ui.label(
+                                                egui::RichText::new("..")
+                                                    .font(theme::regular(13.0)),
+                                            );
+                                        });
+                                    });
+                                    row.col(|_| {});
+                                    row.col(|_| {});
+                                    row.col(|_| {});
+                                    if row
+                                        .response()
+                                        .on_hover_text("두 번 클릭하여 상위 폴더로")
+                                        .double_clicked()
+                                    {
+                                        go_up = true;
+                                    }
+                                    return;
+                                }
+
+                                let item = &rows[index - usize::from(show_parent)];
                                 let selected = if item.is_dir {
                                     self.selected_folder.as_deref() == Some(item.path.as_str())
                                 } else {
@@ -1375,13 +1393,24 @@ impl App {
                                 row.set_selected(selected);
 
                                 row.col(|ui| {
-                                    ui.add(
-                                        egui::Label::new(
-                                            egui::RichText::new(item.display_name())
-                                                .font(theme::regular(13.0)),
-                                        )
-                                        .wrap_mode(egui::TextWrapMode::Truncate),
-                                    );
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = 4.0;
+                                        draw_icon(
+                                            ui,
+                                            if item.is_dir {
+                                                IconKind::Folder
+                                            } else {
+                                                IconKind::File
+                                            },
+                                        );
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(item.display_name())
+                                                    .font(theme::regular(13.0)),
+                                            )
+                                            .wrap_mode(egui::TextWrapMode::Truncate),
+                                        );
+                                    });
                                 });
                                 row.col(|ui| {
                                     ui.label(
@@ -1423,6 +1452,10 @@ impl App {
                             });
                         });
 
+                    if go_up {
+                        let parent = browse::parent_path(&self.current_folder).to_string();
+                        self.navigate_to(parent);
+                    }
                     if let Some(index) = clicked_entry {
                         self.selected = Some(index);
                         self.selected_folder = None;
@@ -2074,6 +2107,145 @@ fn theme_label(mode: ThemeMode) -> &'static str {
     }
 }
 
+#[derive(Clone, Copy)]
+enum IconKind {
+    Archive,
+    Folder,
+    File,
+    Up,
+}
+
+fn draw_icon(ui: &mut egui::Ui, kind: IconKind) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+    let painter = ui.painter();
+    let muted = theme::text_muted();
+    let stroke = egui::Stroke::new(1.0, muted);
+    let fill = theme::surface_2();
+    let accent = theme::PRIMARY;
+
+    match kind {
+        IconKind::Folder => {
+            let tab = egui::Rect::from_min_max(
+                rect.min + egui::vec2(1.0, 2.0),
+                rect.min + egui::vec2(8.0, 6.0),
+            );
+            let body = egui::Rect::from_min_max(
+                rect.min + egui::vec2(1.0, 4.0),
+                rect.max - egui::vec2(1.0, 1.0),
+            );
+            let tab_radius = egui::CornerRadius {
+                nw: 2,
+                ne: 2,
+                sw: 0,
+                se: 0,
+            };
+            painter.rect_filled(tab, tab_radius, theme::PRIMARY_SOFT);
+            painter.rect_stroke(
+                tab,
+                tab_radius,
+                egui::Stroke::new(1.0, accent),
+                egui::StrokeKind::Inside,
+            );
+            painter.rect_filled(body, egui::CornerRadius::same(2), theme::PRIMARY_SOFT);
+            painter.rect_stroke(
+                body,
+                egui::CornerRadius::same(2),
+                egui::Stroke::new(1.0, accent),
+                egui::StrokeKind::Inside,
+            );
+        }
+        IconKind::File => {
+            let page = egui::Rect::from_min_max(
+                rect.min + egui::vec2(3.0, 1.0),
+                rect.max - egui::vec2(3.0, 1.0),
+            );
+            painter.rect_filled(page, egui::CornerRadius::same(1), fill);
+            painter.rect_stroke(
+                page,
+                egui::CornerRadius::same(1),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(page.left() + 3.0, page.top() + 6.0),
+                    egui::pos2(page.right() - 3.0, page.top() + 6.0),
+                ],
+                stroke,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(page.left() + 3.0, page.top() + 9.0),
+                    egui::pos2(page.right() - 5.0, page.top() + 9.0),
+                ],
+                stroke,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(page.right() - 4.0, page.top()),
+                    egui::pos2(page.right(), page.top() + 4.0),
+                ],
+                stroke,
+            );
+        }
+        IconKind::Archive => {
+            let box_rect = egui::Rect::from_min_max(
+                rect.min + egui::vec2(2.0, 2.0),
+                rect.max - egui::vec2(2.0, 1.0),
+            );
+            painter.rect_filled(box_rect, egui::CornerRadius::same(2), fill);
+            painter.rect_stroke(
+                box_rect,
+                egui::CornerRadius::same(2),
+                egui::Stroke::new(1.0, accent),
+                egui::StrokeKind::Inside,
+            );
+            let x = box_rect.center().x;
+            painter.line_segment(
+                [
+                    egui::pos2(x, box_rect.top() + 2.0),
+                    egui::pos2(x, box_rect.bottom() - 2.0),
+                ],
+                egui::Stroke::new(1.0, accent),
+            );
+            for offset in [4.0, 7.0, 10.0] {
+                painter.line_segment(
+                    [
+                        egui::pos2(x - 2.0, box_rect.top() + offset),
+                        egui::pos2(x + 2.0, box_rect.top() + offset),
+                    ],
+                    egui::Stroke::new(1.0, accent),
+                );
+            }
+        }
+        IconKind::Up => {
+            let center = rect.center();
+            let top = rect.top() + 4.0;
+            painter.line_segment(
+                [
+                    egui::pos2(center.x, rect.bottom() - 3.0),
+                    egui::pos2(center.x, top),
+                ],
+                stroke,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(center.x - 4.0, top + 4.0),
+                    egui::pos2(center.x, top),
+                ],
+                stroke,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(center.x + 4.0, top + 4.0),
+                    egui::pos2(center.x, top),
+                ],
+                stroke,
+            );
+        }
+    }
+}
+
 fn draw_folder_tree(
     ui: &mut egui::Ui,
     node: &browse::FolderNode,
@@ -2083,15 +2255,19 @@ fn draw_folder_tree(
     clicked: &mut Option<String>,
 ) {
     if node.path.is_empty() {
-        if ui
-            .selectable_label(
-                current.is_empty(),
-                egui::RichText::new(root_label).font(theme::regular(13.0)),
-            )
-            .clicked()
-        {
-            *clicked = Some(String::new());
-        }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            draw_icon(ui, IconKind::Archive);
+            if ui
+                .selectable_label(
+                    current.is_empty(),
+                    egui::RichText::new(root_label).font(theme::regular(13.0)),
+                )
+                .clicked()
+            {
+                *clicked = Some(String::new());
+            }
+        });
         for child in &node.children {
             draw_folder_tree(ui, child, root_label, expanded, current, clicked);
         }
@@ -2122,6 +2298,7 @@ fn draw_folder_tree(
                 expanded.insert(node.path.clone());
             }
         }
+        draw_icon(ui, IconKind::Folder);
         if ui
             .selectable_label(
                 current == node.path,

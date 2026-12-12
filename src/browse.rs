@@ -30,11 +30,7 @@ pub struct Row {
 
 impl Row {
     pub fn display_name(&self) -> String {
-        if self.is_dir {
-            format!("{}\\", self.name)
-        } else {
-            self.name.clone()
-        }
+        self.name.clone()
     }
 
     pub fn size_text(&self) -> String {

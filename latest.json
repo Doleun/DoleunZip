@@ -1,6 +1,6 @@
 {
-    "version": "0.4.9",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.9/DoleunZip-0.4.9-setup.exe?v=30153a76",
-    "sha256": "30153a7664d348c227693c0be3e5c1d51dce72b952e9c86eb838948ca37e3ac6",
-    "notes": "0.4.9: 첫 실행 시 Windows 타이틀바 테마 재적용"
+    "version": "0.4.10",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.10/DoleunZip-0.4.10-setup.exe?v=ab5b6e52",
+    "sha256": "ab5b6e524c24d981f1880d35f4fa8e5f1ec141093fce6822e316909822bd58cf",
+    "notes": "0.4.10: 폴더·파일 아이콘, 오른쪽 목록 .. 행"
 }
