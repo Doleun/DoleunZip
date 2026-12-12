@@ -1,6 +1,6 @@
 {
-    "version": "0.4.10",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.10/DoleunZip-0.4.10-setup.exe?v=ab5b6e52",
-    "sha256": "ab5b6e524c24d981f1880d35f4fa8e5f1ec141093fce6822e316909822bd58cf",
-    "notes": "0.4.10: 폴더·파일 아이콘, 오른쪽 목록 .. 행"
+    "version": "0.4.11",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.11/DoleunZip-0.4.11-setup.exe?v=3dbc87f1",
+    "sha256": "3dbc87f11bac5490c5be4c6a28e925096b5b6d12b368778c34780f394beaebb4",
+    "notes": "0.4.11: 메뉴 글자 크기·경로 라벨·이름 클릭 수정"
 }

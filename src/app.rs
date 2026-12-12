@@ -976,6 +976,9 @@ impl App {
                     .inner_margin(egui::Margin::symmetric(10, 4)),
             )
             .show(ui, |ui| {
+                ui.style_mut()
+                    .text_styles
+                    .insert(egui::TextStyle::Button, theme::regular(13.0));
                 ui.spacing_mut().button_padding = egui::vec2(10.0, 3.0);
                 ui.spacing_mut().interact_size.y = 24.0;
                 egui::MenuBar::new().ui(ui, |ui| {
@@ -1298,19 +1301,6 @@ impl App {
                 }
 
                 let mut go_up = false;
-                ui.horizontal(|ui| {
-                    let path = if self.current_folder.is_empty() {
-                        "루트".to_string()
-                    } else {
-                        self.current_folder.replace('/', " / ")
-                    };
-                    ui.label(
-                        egui::RichText::new(path)
-                            .font(theme::regular(12.0))
-                            .color(theme::text_muted()),
-                    );
-                });
-                ui.separator();
 
                 let rows = self
                     .folder_tree
@@ -1333,6 +1323,8 @@ impl App {
                     let mut clicked_folder_row = None;
                     let mut enter_folder = None;
                     let mut open_image = None;
+
+                    ui.style_mut().interaction.selectable_labels = false;
 
                     TableBuilder::new(ui)
                         .striped(false)
@@ -1408,6 +1400,7 @@ impl App {
                                                 egui::RichText::new(item.display_name())
                                                     .font(theme::regular(13.0)),
                                             )
+                                            .selectable(false)
                                             .wrap_mode(egui::TextWrapMode::Truncate),
                                         );
                                     });
@@ -2320,6 +2313,9 @@ fn draw_folder_tree(
 }
 
 fn menu_style(ui: &mut egui::Ui) {
+    ui.style_mut()
+        .text_styles
+        .insert(egui::TextStyle::Button, theme::regular(13.0));
     ui.set_min_width(180.0);
     ui.spacing_mut().button_padding = egui::vec2(10.0, 5.0);
     ui.spacing_mut().interact_size.y = 26.0;
