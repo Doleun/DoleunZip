@@ -1,6 +1,6 @@
 {
-    "version": "0.4.15",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.15/DoleunZip-0.4.15-setup.exe?v=e4a73381",
-    "sha256": "e4a73381fcc3f311225ca513a04b1d15c2a384e24562b9f2784876477a7f8ff6",
-    "notes": "0.4.15: 목록/편집 텍스트 정확한 중앙 정렬"
+    "version":  "0.4.16",
+    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.4.16/DoleunZip-0.4.16-setup.exe?v=98f6a655",
+    "sha256":  "98f6a6553166b55f916af9638a8e81bcab3a0a287abb92d0f1d1608d65104ebd",
+    "notes":  "0.4.16: 타이틀바 테마 통일, 목록 아이콘 세로 정렬"
 }
