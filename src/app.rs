@@ -1527,7 +1527,7 @@ impl App {
                                                 .size()
                                                 .x;
                                             let box_left = name_left - 4.0;
-                                            let box_width = (text_width + 8.0).clamp(
+                                            let box_width = (text_width + 12.0).clamp(
                                                 48.0,
                                                 (row_rect.right() - box_left).max(48.0),
                                             );
@@ -1535,6 +1535,15 @@ impl App {
                                                 egui::pos2(box_left, row_rect.top()),
                                                 egui::vec2(box_width, row_rect.height()),
                                             );
+                                            let text_rect = egui::Rect::from_min_size(
+                                                egui::pos2(box_left + 4.0, row_rect.top()),
+                                                egui::vec2(
+                                                    (box_width - 4.0).max(24.0),
+                                                    row_rect.height(),
+                                                ),
+                                            );
+                                            ui.spacing_mut().interact_size.y =
+                                                row_rect.height();
                                             let painter = ui.painter();
                                             painter.rect_filled(
                                                 edit_rect,
@@ -1548,11 +1557,16 @@ impl App {
                                                 egui::StrokeKind::Inside,
                                             );
                                             let response = ui.put(
-                                                edit_rect,
+                                                text_rect,
                                                 egui::TextEdit::singleline(&mut rename_text)
                                                     .id(edit_id)
                                                     .font(theme::regular(13.0))
-                                                    .margin(egui::Margin::symmetric(4, 0))
+                                                    .margin(egui::Margin::same(0))
+                                                    .align(egui::Align2::LEFT_CENTER)
+                                                    .min_size(egui::vec2(
+                                                        text_rect.width(),
+                                                        row_rect.height(),
+                                                    ))
                                                     .frame(egui::Frame::NONE),
                                             );
                                             if rename_focus {
