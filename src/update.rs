@@ -539,6 +539,7 @@ impl UpdateController {
         let mut start = false;
 
         egui::Window::new("업데이트")
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .collapsible(false)
             .resizable(false)
             .default_width(460.0)

@@ -122,6 +122,7 @@ pub struct App {
     error: Option<String>,
     settings: Settings,
     settings_open: bool,
+    settings_info: bool,
     compress: CompressDialog,
     rename: RenameDialog,
     password: PasswordDialog,
@@ -194,6 +195,7 @@ impl App {
             error,
             settings,
             settings_open: false,
+            settings_info: false,
             compress: CompressDialog::default(),
             rename: RenameDialog::default(),
             password: PasswordDialog::default(),
@@ -245,6 +247,15 @@ impl App {
             app.settings.save();
             app.update
                 .start_check(&cc.egui_ctx, egui::ViewportId::ROOT, false);
+        }
+
+        #[cfg(debug_assertions)]
+        if std::env::var_os("DOLEUNZIP_OPEN_INFO").is_some() {
+            app.settings_open = true;
+            app.settings_info = true;
+        } else if std::env::var_os("DOLEUNZIP_OPEN_SETTINGS").is_some() {
+            app.settings_open = true;
+            app.settings_info = false;
         }
 
         app
@@ -945,6 +956,7 @@ impl App {
         let mut delete_clicked = false;
         let mut rename_clicked = false;
         let mut settings_clicked = false;
+        let mut info_clicked = false;
         let mut quit_clicked = false;
         let mut up_clicked = false;
         let mut root_clicked = false;
@@ -1049,7 +1061,7 @@ impl App {
                     ui.menu_button("도움말", |ui| {
                         menu_style(ui);
                         if ui.button("정보").clicked() {
-                            settings_clicked = true;
+                            info_clicked = true;
                         }
                     });
                 });
@@ -1072,6 +1084,11 @@ impl App {
         }
         if settings_clicked {
             self.settings_open = true;
+            self.settings_info = false;
+        }
+        if info_clicked {
+            self.settings_open = true;
+            self.settings_info = true;
         }
         if quit_clicked {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -1461,6 +1478,7 @@ impl App {
         let mut cancel = false;
 
         egui::Window::new("압축하기")
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .collapsible(false)
             .resizable(false)
             .default_width(440.0)
@@ -1492,6 +1510,7 @@ impl App {
             || matches!(&self.password.scope, Some(ExtractScope::ViewImage(_)));
 
         egui::Window::new("암호 입력")
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .collapsible(false)
             .resizable(false)
             .default_width(420.0)
@@ -1579,6 +1598,7 @@ impl App {
         let mut cancel = false;
 
         egui::Window::new("이름 변경")
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .collapsible(false)
             .resizable(false)
             .default_width(420.0)
@@ -1629,6 +1649,7 @@ impl App {
         let mut cancel = false;
 
         egui::Window::new("ZIP에서 삭제")
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .collapsible(false)
             .resizable(false)
             .default_width(420.0)
@@ -1671,14 +1692,33 @@ impl App {
         }
 
         let mut open = self.settings_open;
+        let title = if self.settings_info { "정보" } else { "설정" };
 
-        egui::Window::new("설정")
+        egui::Window::new(title)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .collapsible(false)
             .resizable(false)
             .default_width(420.0)
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.label(theme::strong("테마", 15.0));
+                if self.settings_info {
+                    ui.add_space(4.0);
+                    ui.label(theme::strong("DoleunZip", 15.0));
+                    ui.label(
+                        egui::RichText::new(format!("VERSION {}", env!("CARGO_PKG_VERSION")))
+                            .font(theme::regular(13.0)),
+                    );
+                    ui.hyperlink_to(
+                        "https://github.com/Doleun/DoleunZip",
+                        "https://github.com/Doleun/DoleunZip",
+                    );
+                    ui.label(
+                        egui::RichText::new("Pretendard · SIL Open Font License 1.1")
+                            .font(theme::regular(12.0))
+                            .color(theme::text_muted()),
+                    );
+                } else {
+                    ui.label(theme::strong("테마", 15.0));
                 ui.add_space(6.0);
                 let mut mode = self.settings.theme;
                 egui::ComboBox::from_id_salt("theme_mode")
@@ -1808,27 +1848,8 @@ impl App {
                 if let Some(error) = self.update.error() {
                     ui.colored_label(theme::DANGER, error);
                 }
-
-                ui.add_space(12.0);
-                ui.separator();
-                ui.add_space(8.0);
-                ui.label(theme::strong("정보", 15.0));
-                ui.add_space(4.0);
-                ui.label(theme::strong("DoleunZip", 15.0));
-                ui.label(
-                    egui::RichText::new(format!("VERSION {}", env!("CARGO_PKG_VERSION")))
-                        .font(theme::regular(13.0)),
-                );
-                ui.hyperlink_to(
-                    "https://github.com/Doleun/DoleunZip",
-                    "https://github.com/Doleun/DoleunZip",
-                );
-                ui.label(
-                    egui::RichText::new("Pretendard · SIL Open Font License 1.1")
-                        .font(theme::regular(12.0))
-                        .color(theme::text_muted()),
-                );
-            });
+            }
+        });
 
         self.settings_open = open;
     }

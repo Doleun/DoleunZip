@@ -1,6 +1,6 @@
 {
-    "version": "0.4.6",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.6/DoleunZip-0.4.6-setup.exe?v=e3163e7a",
-    "sha256": "e3163e7a840e2d88a127b6a3553f98268abcda0e3ab472c6db0daecacd8bba9f",
-    "notes": "0.4.6: UI 밀도·메뉴·상태창·옵션 창 정리"
+    "version": "0.4.7",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.7/DoleunZip-0.4.7-setup.exe?v=01496006",
+    "sha256": "01496006272b49dc741575f82247d19215b2352797fcda40deba7abba175ae7a",
+    "notes": "0.4.7: 정보/설정 창 분리, 다이얼로그 가운데 정렬"
 }
