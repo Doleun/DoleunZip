@@ -137,4 +137,6 @@
 - 임시 조치: `docs/hub-proposals/2026-12-12-ui-layout-debugging.md`에 적용 위치와 문구를 준비. (허브는 아직 미수정)
 - 완료 확인 방법: 허브 `RULES.md`·`CONVENTIONS.md`·템플릿 `AGENTS.md`에 규칙이 들어가고 `/hub-sync`로 기존 프로젝트에 전달되는지 확인.
 
+> 적용됨: 허브 v0.10.23 (2026-12-12). 프로젝트 `AGENTS.md` 공통 규칙에도 반영.
+
 
