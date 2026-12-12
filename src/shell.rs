@@ -187,8 +187,7 @@ pub fn register_compress_now(exe: &Path) -> Result<(), String> {
         .map_err(|error| format!("폴더명 압축 메뉴 아이콘을 쓰지 못했습니다: {error}"))?;
     key.set_value("MultiSelectModel", &"Player")
         .map_err(|error| format!("다중 선택 설정을 쓰지 못했습니다: {error}"))?;
-    key.set_value("AppliesTo", &"System.Kind:=folder")
-        .map_err(|error| format!("폴더 전용 조건을 쓰지 못했습니다: {error}"))?;
+    let _ = key.delete_value("AppliesTo");
 
     let (command_key, _) = key
         .create_subkey("command")
