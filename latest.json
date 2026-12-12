@@ -1,6 +1,6 @@
 {
-    "version":  "0.4.16",
-    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.4.16/DoleunZip-0.4.16-setup.exe?v=98f6a655",
-    "sha256":  "98f6a6553166b55f916af9638a8e81bcab3a0a287abb92d0f1d1608d65104ebd",
-    "notes":  "0.4.16: 타이틀바 테마 통일, 목록 아이콘 세로 정렬"
+    "version":  "0.4.17",
+    "url":  "https://github.com/Doleun/DoleunZip/releases/download/v0.4.17/DoleunZip-0.4.17-setup.exe?v=fd16a0af",
+    "sha256":  "fd16a0afb2a8afb64cda26ccb339cf386cd517d5b76642fdbc74f117c95ff749",
+    "notes":  "0.4.17: 메뉴·설정 글꼴 13px 통일"
 }
