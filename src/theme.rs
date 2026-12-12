@@ -94,10 +94,6 @@ pub fn apply(ctx: &egui::Context, mode: ThemeMode) {
         ThemeMode::Light => egui::ThemePreference::Light,
         ThemeMode::Dark => egui::ThemePreference::Dark,
     });
-    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(match mode {
-        ThemeMode::Light => egui::SystemTheme::Light,
-        ThemeMode::Dark => egui::SystemTheme::Dark,
-    }));
     ctx.set_visuals_of(egui::Theme::Light, visuals(false));
     ctx.set_visuals_of(egui::Theme::Dark, visuals(true));
     ctx.style_mut_of(egui::Theme::Light, configure_style);
@@ -110,10 +106,7 @@ pub fn set_mode(ctx: &egui::Context, mode: ThemeMode) {
         ThemeMode::Light => egui::ThemePreference::Light,
         ThemeMode::Dark => egui::ThemePreference::Dark,
     });
-    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(match mode {
-        ThemeMode::Light => egui::SystemTheme::Light,
-        ThemeMode::Dark => egui::SystemTheme::Dark,
-    }));
+    crate::titlebar::apply_current(mode == ThemeMode::Dark);
 }
 
 pub fn semibold(size: f32) -> egui::FontId {

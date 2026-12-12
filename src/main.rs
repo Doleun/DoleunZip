@@ -8,6 +8,7 @@ mod instance;
 mod settings;
 mod shell;
 mod theme;
+mod titlebar;
 mod update;
 mod util;
 mod viewer;
@@ -136,7 +137,8 @@ fn run_app(
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(title)
         .with_inner_size(inner_size)
-        .with_min_inner_size(min_size);
+        .with_min_inner_size(min_size)
+        .with_visible(false);
     if compact {
         viewport = viewport.with_resizable(false);
     }

@@ -106,7 +106,6 @@ pub struct App {
     compact_done: bool,
     close_at: Option<Instant>,
     centered: bool,
-    window_focused: bool,
     mode: LaunchMode,
     status: String,
     error: Option<String>,
@@ -139,6 +138,20 @@ impl App {
     ) -> Self {
         let settings = Settings::load();
         theme::apply(&cc.egui_ctx, settings.theme);
+        #[cfg(windows)]
+        {
+            use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
+            if let Ok(handle) = cc.window_handle() {
+                if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+                    crate::titlebar::set_main(
+                        win32.hwnd.get(),
+                        settings.theme == ThemeMode::Dark,
+                    );
+                }
+            }
+        }
+        cc.egui_ctx
+            .send_viewport_cmd(egui::ViewportCommand::Visible(true));
         let instance_rx = instance.map(|instance| {
             instance.set_context(&cc.egui_ctx);
             instance.into_rx()
@@ -181,7 +194,6 @@ impl App {
             compact_done: false,
             close_at: None,
             centered: false,
-            window_focused: false,
             mode,
             status: String::new(),
             error,
@@ -219,6 +231,16 @@ impl App {
                     }) {
                         app.selected = Some(index);
                         app.start_inline_rename(index);
+                    }
+                }
+                #[cfg(debug_assertions)]
+                if std::env::var_os("DOLEUNZIP_OPEN_VIEWER").is_some() {
+                    if let Some(index) = app
+                        .entries
+                        .iter()
+                        .position(|entry| !entry.is_dir && viewer::is_image_name(&entry.name))
+                    {
+                        app.open_viewer(index, &cc.egui_ctx);
                     }
                 }
             }
@@ -522,21 +544,34 @@ impl App {
             return;
         };
 
+        let title = viewer.title();
         let mut builder = egui::ViewportBuilder::default()
-            .with_title(viewer.title())
+            .with_title(title.clone())
             .with_inner_size([960.0, 720.0])
-            .with_min_inner_size([420.0, 320.0]);
+            .with_min_inner_size([420.0, 320.0])
+            .with_visible(false);
         if active {
             builder = builder.with_active(true);
         }
+        let dark = theme::is_dark();
         let mut close = false;
         ui.ctx()
             .show_viewport_immediate(viewer::viewport_id(), builder, |ui, _class| {
+                if active {
+                    if let Some(hwnd) = crate::titlebar::find_window(&title) {
+                        crate::titlebar::set_viewer(hwnd, dark);
+                    }
+                    ui.ctx().send_viewport_cmd_to(
+                        viewer::viewport_id(),
+                        egui::ViewportCommand::Visible(true),
+                    );
+                }
                 close = viewer.ui(ui);
             });
 
         if close {
             self.viewer = None;
+            crate::titlebar::clear_viewer();
         }
     }
 
@@ -2267,18 +2302,6 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-
-        // 첫 프레임에는 창이 아직 포커스를 받기 전이라 Windows 타이틀바가
-        // 이전 테마 색으로 남는다. 포커스를 받은 뒤 한 번 더 알려 강제로 다시 그린다.
-        let focused = ctx.input(|input| input.viewport().focused.unwrap_or(false));
-        if focused && !self.window_focused {
-            ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(if theme::is_dark() {
-                egui::SystemTheme::Dark
-            } else {
-                egui::SystemTheme::Light
-            }));
-        }
-        self.window_focused = focused;
 
         self.poll_pending_rename(&ctx);
         self.handle_shortcuts(&ctx);
