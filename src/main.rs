@@ -127,9 +127,9 @@ fn run_app(
 ) -> eframe::Result {
     let compact = mode != LaunchMode::Normal;
     let (title, inner_size, min_size) = match mode {
-        LaunchMode::Compress => ("DoleunZip - 압축", [640.0, 360.0], [560.0, 320.0]),
-        LaunchMode::Extract => ("DoleunZip - 풀기", [620.0, 300.0], [520.0, 260.0]),
-        LaunchMode::CompressNow => ("DoleunZip - 압축", [620.0, 300.0], [520.0, 260.0]),
+        LaunchMode::Compress => ("DoleunZip - 압축", [640.0, 330.0], [560.0, 300.0]),
+        LaunchMode::Extract => ("DoleunZip - 풀기", [620.0, 320.0], [520.0, 280.0]),
+        LaunchMode::CompressNow => ("DoleunZip - 압축", [620.0, 320.0], [520.0, 280.0]),
         LaunchMode::Normal => ("DoleunZip", [900.0, 600.0], [760.0, 480.0]),
     };
 

@@ -1,6 +1,6 @@
 {
-    "version": "0.4.5",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.5/DoleunZip-0.4.5-setup.exe?v=e38e62ef",
-    "sha256": "e38e62ef1b836b2540116ace59037abde6746cd149fcef8771616c1e09cd32a1",
-    "notes": "0.4.5: 'DoleunZip으로 압축' 기본 이름을 포함 폴더명으로"
+    "version": "0.4.6",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.6/DoleunZip-0.4.6-setup.exe?v=e3163e7a",
+    "sha256": "e3163e7a840e2d88a127b6a3553f98268abcda0e3ab472c6db0daecacd8bba9f",
+    "notes": "0.4.6: UI 밀도·메뉴·상태창·옵션 창 정리"
 }

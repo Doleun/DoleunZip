@@ -121,9 +121,9 @@ pub fn strong(text: impl Into<String>, size: f32) -> egui::RichText {
 }
 
 fn configure_style(style: &mut egui::Style) {
-    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-    style.spacing.button_padding = egui::vec2(12.0, 10.0);
-    style.spacing.interact_size.y = 40.0;
+    style.spacing.item_spacing = egui::vec2(8.0, 4.0);
+    style.spacing.button_padding = egui::vec2(10.0, 5.0);
+    style.spacing.interact_size.y = 28.0;
     style.text_styles = [
         (egui::TextStyle::Heading, semibold(18.0)),
         (egui::TextStyle::Body, regular(15.0)),

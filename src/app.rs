@@ -951,17 +951,18 @@ impl App {
         let mut refresh_clicked = false;
 
         egui::Panel::top("menu")
-            .exact_size(30.0)
+            .exact_size(34.0)
             .frame(
                 egui::Frame::new()
                     .fill(theme::bg())
-                    .inner_margin(egui::Margin::symmetric(8, 0)),
+                    .inner_margin(egui::Margin::symmetric(10, 4)),
             )
             .show(ui, |ui| {
-                ui.spacing_mut().button_padding = egui::vec2(8.0, 2.0);
+                ui.spacing_mut().button_padding = egui::vec2(10.0, 3.0);
                 ui.spacing_mut().interact_size.y = 24.0;
                 egui::MenuBar::new().ui(ui, |ui| {
                     ui.menu_button("파일", |ui| {
+                        menu_style(ui);
                         if ui
                             .add_enabled(self.task.is_none(), egui::Button::new("열기..."))
                             .clicked()
@@ -999,6 +1000,7 @@ impl App {
                     });
 
                     ui.menu_button("편집", |ui| {
+                        menu_style(ui);
                         let edit_enabled = self.task.is_none()
                             && self.archive.is_some()
                             && self.selected.is_some();
@@ -1017,6 +1019,7 @@ impl App {
                     });
 
                     ui.menu_button("보기", |ui| {
+                        menu_style(ui);
                         if ui
                             .add_enabled(
                                 self.archive.is_some() && !self.current_folder.is_empty(),
@@ -1044,6 +1047,7 @@ impl App {
                     });
 
                     ui.menu_button("도움말", |ui| {
+                        menu_style(ui);
                         if ui.button("정보").clicked() {
                             settings_clicked = true;
                         }
@@ -1104,11 +1108,11 @@ impl App {
         let mut cancel_clicked = false;
 
         egui::Panel::bottom("status")
-            .exact_size(44.0)
+            .exact_size(34.0)
             .frame(
                 egui::Frame::new()
                     .fill(theme::bg())
-                    .inner_margin(egui::Margin::symmetric(12, 2)),
+                    .inner_margin(egui::Margin::symmetric(12, 4)),
             )
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
@@ -1143,14 +1147,14 @@ impl App {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if let Some(task) = &self.task {
                             if ui
-                                .add(egui::Button::new("취소").min_size(egui::vec2(64.0, 40.0)))
+                                .add(egui::Button::new("취소").min_size(egui::vec2(60.0, 24.0)))
                                 .clicked()
                             {
                                 cancel_clicked = true;
                             }
                             ui.add(
                                 egui::ProgressBar::new(task.progress as f32 / 100.0)
-                                    .desired_width(180.0)
+                                    .desired_width(160.0)
                                     .text(format!("{}%", task.progress)),
                             );
                         }
@@ -1224,11 +1228,14 @@ impl App {
                     .inner_margin(egui::Margin::symmetric(8, 6)),
             )
             .show(ui, |ui| {
-                ui.label(theme::strong("폴더", 12.0));
+                ui.label(theme::strong("폴더", 13.0));
                 ui.separator();
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
+                        ui.spacing_mut().interact_size.y = 24.0;
+                        ui.spacing_mut().item_spacing = egui::vec2(4.0, 1.0);
+                        ui.spacing_mut().indent = 14.0;
                         if let Some(tree) = &self.folder_tree {
                             let root_label = self
                                 .archive
@@ -1426,7 +1433,7 @@ impl App {
         let mut open_clicked = false;
         ui.vertical_centered(|ui| {
             ui.add_space(90.0);
-            ui.label(theme::strong("ZIP 또는 7z 파일을 열어 주세요", 22.0));
+            ui.label(theme::strong("ZIP 또는 7z 파일을 열어 주세요", 18.0));
             ui.add_space(6.0);
             ui.label(
                 egui::RichText::new("풀기는 이 창에서, 압축은 탐색기 우클릭으로")
@@ -1435,7 +1442,7 @@ impl App {
             );
             ui.add_space(18.0);
             open_clicked = ui
-                .add(egui::Button::new("압축 파일 열기").min_size(egui::vec2(150.0, 40.0)))
+                .add(egui::Button::new("압축 파일 열기").min_size(egui::vec2(150.0, 32.0)))
                 .clicked();
         });
 
@@ -1512,7 +1519,7 @@ impl App {
                         if ui
                             .add(
                                 egui::Button::new(if opening { "열기" } else { "풀기" })
-                                    .min_size(egui::vec2(72.0, 40.0)),
+                                    .min_size(egui::vec2(72.0, 32.0)),
                             )
                             .clicked()
                         {
@@ -1589,7 +1596,7 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .add(egui::Button::new("변경").min_size(egui::vec2(72.0, 40.0)))
+                            .add(egui::Button::new("변경").min_size(egui::vec2(72.0, 32.0)))
                             .clicked()
                         {
                             apply = true;
@@ -1640,7 +1647,7 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .add(egui::Button::new("삭제").min_size(egui::vec2(72.0, 40.0)))
+                            .add(egui::Button::new("삭제").min_size(egui::vec2(72.0, 32.0)))
                             .clicked()
                         {
                             apply = true;
@@ -1671,7 +1678,7 @@ impl App {
             .default_width(420.0)
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.label(theme::strong("테마", 18.0));
+                ui.label(theme::strong("테마", 15.0));
                 ui.add_space(6.0);
                 let mut mode = self.settings.theme;
                 egui::ComboBox::from_id_salt("theme_mode")
@@ -1689,7 +1696,7 @@ impl App {
                 ui.add_space(12.0);
                 ui.separator();
                 ui.add_space(8.0);
-                ui.label(theme::strong("탐색기", 18.0));
+                ui.label(theme::strong("탐색기", 15.0));
                 ui.add_space(6.0);
 
                 let mut shell_menu = self.settings.shell_menu;
@@ -1762,7 +1769,7 @@ impl App {
                 ui.add_space(12.0);
                 ui.separator();
                 ui.add_space(8.0);
-                ui.label(theme::strong("업데이트", 18.0));
+                ui.label(theme::strong("업데이트", 15.0));
                 ui.add_space(6.0);
 
                 let mut update_check = self.settings.update_check;
@@ -1805,9 +1812,9 @@ impl App {
                 ui.add_space(12.0);
                 ui.separator();
                 ui.add_space(8.0);
-                ui.label(theme::strong("정보", 18.0));
+                ui.label(theme::strong("정보", 15.0));
                 ui.add_space(4.0);
-                ui.label(theme::strong("DoleunZip", 18.0));
+                ui.label(theme::strong("DoleunZip", 15.0));
                 ui.label(
                     egui::RichText::new(format!("VERSION {}", env!("CARGO_PKG_VERSION")))
                         .font(theme::regular(13.0)),
@@ -1847,7 +1854,12 @@ impl App {
             .frame(
                 egui::Frame::new()
                     .fill(theme::bg())
-                    .inner_margin(egui::Margin::same(16)),
+                    .inner_margin(egui::Margin {
+                        left: 18,
+                        right: 18,
+                        top: 16,
+                        bottom: 20,
+                    }),
             )
             .show(ui, |ui| {
                 if self.mode == LaunchMode::Compress
@@ -1899,7 +1911,7 @@ impl App {
 
         if let Some((verb, target, overall, entry, elapsed, total, entry_name)) = task_info {
             ui.horizontal(|ui| {
-                ui.label(theme::strong(&format!("{verb} 중"), 18.0));
+                ui.label(theme::strong(&format!("{verb} 중"), 15.0));
                 ui.label(
                     egui::RichText::new(&target)
                         .font(theme::regular(14.0))
@@ -1920,28 +1932,30 @@ impl App {
                 ui.add(label).on_hover_text(&entry_name);
             }
 
-            ui.add_space(14.0);
-            ui.horizontal(|ui| {
+            ui.add_space(12.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .add(egui::Button::new("취소").min_size(egui::vec2(80.0, 32.0)))
+                    .add(egui::Button::new("취소").min_size(egui::vec2(84.0, 30.0)))
                     .clicked()
                 {
                     cancel = true;
                 }
             });
         } else if let Some(error) = &self.error {
-            ui.label(theme::strong("작업을 마치지 못했습니다", 18.0));
+            ui.label(theme::strong("작업을 마치지 못했습니다", 15.0));
             ui.add_space(8.0);
             ui.colored_label(theme::DANGER, error);
             ui.add_space(12.0);
-            if ui
-                .add(egui::Button::new("닫기").min_size(egui::vec2(80.0, 32.0)))
-                .clicked()
-            {
-                close = true;
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .add(egui::Button::new("닫기").min_size(egui::vec2(84.0, 30.0)))
+                    .clicked()
+                {
+                    close = true;
+                }
+            });
         } else if self.compact_done {
-            ui.label(theme::strong(&self.status, 18.0));
+            ui.label(theme::strong(&self.status, 15.0));
             ui.add_space(8.0);
             ui.label(
                 egui::RichText::new("잠시 후 창이 닫힙니다.")
@@ -1949,12 +1963,14 @@ impl App {
                     .color(theme::text_muted()),
             );
             ui.add_space(12.0);
-            if ui
-                .add(egui::Button::new("닫기").min_size(egui::vec2(80.0, 32.0)))
-                .clicked()
-            {
-                close = true;
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .add(egui::Button::new("닫기").min_size(egui::vec2(84.0, 30.0)))
+                    .clicked()
+                {
+                    close = true;
+                }
+            });
         } else {
             ui.label("준비 중...");
         }
@@ -2032,7 +2048,10 @@ fn draw_folder_tree(
 ) {
     if node.path.is_empty() {
         if ui
-            .selectable_label(current.is_empty(), root_label)
+            .selectable_label(
+                current.is_empty(),
+                egui::RichText::new(root_label).font(theme::regular(13.0)),
+            )
             .clicked()
         {
             *clicked = Some(String::new());
@@ -2046,13 +2065,19 @@ fn draw_folder_tree(
     let has_children = !node.children.is_empty();
     let open = expanded.contains(&node.path);
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
         let arrow = if has_children {
             if open { "▾" } else { "▸" }
         } else {
             " "
         };
         if ui
-            .add_enabled(has_children, egui::Button::new(arrow).frame(false).small())
+            .add_enabled(
+                has_children,
+                egui::Button::new(egui::RichText::new(arrow).size(11.0))
+                    .frame(false)
+                    .small(),
+            )
             .clicked()
         {
             if open {
@@ -2062,7 +2087,10 @@ fn draw_folder_tree(
             }
         }
         if ui
-            .selectable_label(current == node.path, &node.name)
+            .selectable_label(
+                current == node.path,
+                egui::RichText::new(&node.name).font(theme::regular(13.0)),
+            )
             .clicked()
         {
             *clicked = Some(node.path.clone());
@@ -2076,6 +2104,12 @@ fn draw_folder_tree(
             }
         });
     }
+}
+
+fn menu_style(ui: &mut egui::Ui) {
+    ui.set_min_width(180.0);
+    ui.spacing_mut().button_padding = egui::vec2(10.0, 5.0);
+    ui.spacing_mut().interact_size.y = 26.0;
 }
 
 fn compress_defaults(paths: &[PathBuf]) -> (String, PathBuf) {
@@ -2132,17 +2166,28 @@ fn compress_form(ui: &mut egui::Ui, dialog: &mut CompressDialog) -> (bool, bool)
     let mut start = false;
     let mut cancel = false;
 
-    ui.label(theme::strong("압축 파일 이름", 18.0));
+    let field_width = (ui.available_width() - 24.0).max(220.0);
+
+    ui.label(theme::strong("압축 파일 이름", 13.0));
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut dialog.name).desired_width(300.0));
+        ui.add(
+            egui::TextEdit::singleline(&mut dialog.name)
+                .desired_width((field_width - 40.0).max(180.0)),
+        );
         ui.label(".zip");
     });
 
     ui.add_space(8.0);
-    ui.label(theme::strong("위치", 18.0));
+    ui.label(theme::strong("위치", 13.0));
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut dialog.location).desired_width(300.0));
-        if ui.button("찾기").clicked() {
+        ui.add(
+            egui::TextEdit::singleline(&mut dialog.location)
+                .desired_width((field_width - 76.0).max(160.0)),
+        );
+        if ui
+            .add(egui::Button::new("찾기").min_size(egui::vec2(64.0, 28.0)))
+            .clicked()
+        {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                 dialog.location = dir.to_string_lossy().to_string();
             }
@@ -2200,19 +2245,21 @@ fn compress_form(ui: &mut egui::Ui, dialog: &mut CompressDialog) -> (bool, bool)
         ui.colored_label(theme::DANGER, error);
     }
 
-    ui.add_space(10.0);
-    ui.horizontal(|ui| {
-        if ui.button("취소").clicked() {
+    ui.add_space(12.0);
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if ui
+            .add(egui::Button::new("압축").min_size(egui::vec2(84.0, 32.0)))
+            .clicked()
+        {
+            start = true;
+        }
+        ui.add_space(6.0);
+        if ui
+            .add(egui::Button::new("취소").min_size(egui::vec2(84.0, 32.0)))
+            .clicked()
+        {
             cancel = true;
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .add(egui::Button::new("압축").min_size(egui::vec2(72.0, 40.0)))
-                .clicked()
-            {
-                start = true;
-            }
-        });
     });
 
     (start, cancel)
