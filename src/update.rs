@@ -343,16 +343,6 @@ impl UpdateController {
         self.download_rx.is_some()
     }
 
-    #[cfg(debug_assertions)]
-    pub fn has_update(&self) -> bool {
-        self.available.is_some()
-    }
-
-    #[cfg(debug_assertions)]
-    pub fn start_download_now(&mut self, ctx: &egui::Context) {
-        self.start_download(ctx, egui::ViewportId::ROOT);
-    }
-
     pub fn start_check(&mut self, ctx: &egui::Context, viewport: egui::ViewportId, manual: bool) {
         if self.is_checking() || self.is_downloading() {
             return;

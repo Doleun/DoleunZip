@@ -121,8 +121,6 @@ pub struct App {
     viewer_focus: bool,
     update: update::UpdateController,
     instance_rx: Option<Receiver<instance::Command>>,
-    #[cfg(debug_assertions)]
-    update_auto_triggered: bool,
     delete_confirm: bool,
 }
 
@@ -209,8 +207,7 @@ impl App {
             viewer_focus: false,
             update: update::UpdateController::default(),
             instance_rx,
-            #[cfg(debug_assertions)]
-            update_auto_triggered: false,
+
             delete_confirm: false,
         };
 
@@ -218,30 +215,6 @@ impl App {
             LaunchMode::Normal => {
                 if let Some(path) = initial {
                     app.open_archive(&path);
-                }
-                #[cfg(debug_assertions)]
-                if let Some(folder) = std::env::var_os("DOLEUNZIP_OPEN_FOLDER") {
-                    app.navigate_to(folder.to_string_lossy().to_string());
-                }
-                #[cfg(debug_assertions)]
-                if let Some(target) = std::env::var_os("DOLEUNZIP_RENAME") {
-                    let target = target.to_string_lossy().replace('\\', "/");
-                    if let Some(index) = app.entries.iter().position(|entry| {
-                        !entry.is_dir && normalize_name(&entry.name) == target
-                    }) {
-                        app.selected = Some(index);
-                        app.start_inline_rename(index);
-                    }
-                }
-                #[cfg(debug_assertions)]
-                if std::env::var_os("DOLEUNZIP_OPEN_VIEWER").is_some() {
-                    if let Some(index) = app
-                        .entries
-                        .iter()
-                        .position(|entry| !entry.is_dir && viewer::is_image_name(&entry.name))
-                    {
-                        app.open_viewer(index, &cc.egui_ctx);
-                    }
                 }
             }
             LaunchMode::Extract => {
@@ -276,15 +249,6 @@ impl App {
             app.settings.save();
             app.update
                 .start_check(&cc.egui_ctx, egui::ViewportId::ROOT, false);
-        }
-
-        #[cfg(debug_assertions)]
-        if std::env::var_os("DOLEUNZIP_OPEN_INFO").is_some() {
-            app.settings_open = true;
-            app.settings_info = true;
-        } else if std::env::var_os("DOLEUNZIP_OPEN_SETTINGS").is_some() {
-            app.settings_open = true;
-            app.settings_info = false;
         }
 
         app
@@ -1649,7 +1613,7 @@ impl App {
                                             );
                                             let response = ui.interact(
                                                 name_rect,
-                                                ui.id().with(("name", item.path.as_str())),
+                                                ui.scope_id().with(("name", item.path.as_str())),
                                                 egui::Sense::click(),
                                             );
                                             let galley = egui::WidgetText::from(
@@ -2323,14 +2287,7 @@ impl eframe::App for App {
         if self.update.is_downloading() {
             ctx.request_repaint_after(Duration::from_millis(80));
         }
-        #[cfg(debug_assertions)]
-        if !self.update_auto_triggered
-            && std::env::var_os("DOLEUNZIP_AUTO_UPDATE").is_some()
-            && self.update.has_update()
-        {
-            self.update_auto_triggered = true;
-            self.update.start_download_now(&ctx);
-        }
+
         if let Some(path) = self.update.take_ready() {
             match update::launch_installer(&path) {
                 Ok(()) => std::process::exit(0),

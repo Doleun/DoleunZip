@@ -771,7 +771,7 @@ mod tests {
             .unwrap();
 
         let decoded = decode_image(&bytes, [4, 4]).unwrap();
-        assert_eq!(decoded.size(), [4, 2]);
+        assert_eq!(decoded.resolution(), [4, 2]);
     }
 
     #[test]
