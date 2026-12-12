@@ -2020,10 +2020,10 @@ impl App {
                 ui.add_space(6.0);
                 let mut mode = self.settings.theme;
                 egui::ComboBox::from_id_salt("theme_mode")
-                    .selected_text(theme_label(mode))
+                    .selected_text(egui::RichText::new(theme_label(mode)).font(theme::regular(13.0)))
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut mode, ThemeMode::Light, "라이트");
-                        ui.selectable_value(&mut mode, ThemeMode::Dark, "다크");
+                        ui.selectable_value(&mut mode, ThemeMode::Light, egui::RichText::new("라이트").font(theme::regular(13.0)));
+                        ui.selectable_value(&mut mode, ThemeMode::Dark, egui::RichText::new("다크").font(theme::regular(13.0)));
                     });
                 if mode != self.settings.theme {
                     self.settings.theme = mode;
@@ -2041,7 +2041,7 @@ impl App {
                 if ui
                     .checkbox(
                         &mut shell_menu,
-                        "우클릭 메뉴 (여기에 풀기 · DoleunZip으로 압축 · 폴더명으로 압축)",
+                        egui::RichText::new("우클릭 메뉴 (여기에 풀기 · DoleunZip으로 압축 · 폴더명으로 압축)").font(theme::regular(13.0)),
                     )
                     .changed()
                 {
@@ -2075,7 +2075,7 @@ impl App {
 
                 ui.add_space(8.0);
                 let mut association = self.settings.zip_association;
-                if ui.checkbox(&mut association, ".zip 파일 연결").changed() {
+                if ui.checkbox(&mut association, egui::RichText::new(".zip 파일 연결").font(theme::regular(13.0))).changed() {
                     let result = if association {
                         std::env::current_exe()
                             .map_err(|error| format!("실행 파일 경로를 찾지 못했습니다: {error}"))
@@ -2112,7 +2112,7 @@ impl App {
 
                 let mut update_check = self.settings.update_check;
                 if ui
-                    .checkbox(&mut update_check, "시작할 때 업데이트 확인")
+                    .checkbox(&mut update_check, egui::RichText::new("시작할 때 업데이트 확인").font(theme::regular(13.0)))
                     .changed()
                 {
                     self.settings.update_check = update_check;
@@ -2122,7 +2122,7 @@ impl App {
                 ui.horizontal(|ui| {
                     let busy = self.update.is_checking() || self.update.is_downloading();
                     if ui
-                        .add_enabled(!busy, egui::Button::new("지금 확인"))
+                        .add_enabled(!busy, egui::Button::new(egui::RichText::new("지금 확인").font(theme::regular(13.0))))
                         .clicked()
                     {
                         self.settings.last_update_check = update::now_secs();
