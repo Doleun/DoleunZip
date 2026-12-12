@@ -68,22 +68,11 @@ impl Default for CompressDialog {
     }
 }
 
-struct RenameDialog {
-    open: bool,
-    index: Option<usize>,
-    value: String,
-    error: Option<String>,
-}
-
-impl Default for RenameDialog {
-    fn default() -> Self {
-        Self {
-            open: false,
-            index: None,
-            value: String::new(),
-            error: None,
-        }
-    }
+struct InlineRename {
+    entry_index: usize,
+    text: String,
+    focus_requested: bool,
+    had_focus: bool,
 }
 
 enum ExtractScope {
@@ -125,7 +114,8 @@ pub struct App {
     settings_open: bool,
     settings_info: bool,
     compress: CompressDialog,
-    rename: RenameDialog,
+    inline_rename: Option<InlineRename>,
+    pending_rename: Option<(usize, Instant)>,
     password: PasswordDialog,
     archive_password: Option<String>,
     viewer: Option<viewer::Viewer>,
@@ -199,7 +189,8 @@ impl App {
             settings_open: false,
             settings_info: false,
             compress: CompressDialog::default(),
-            rename: RenameDialog::default(),
+            inline_rename: None,
+            pending_rename: None,
             password: PasswordDialog::default(),
             archive_password: None,
             viewer: None,
@@ -219,6 +210,16 @@ impl App {
                 #[cfg(debug_assertions)]
                 if let Some(folder) = std::env::var_os("DOLEUNZIP_OPEN_FOLDER") {
                     app.navigate_to(folder.to_string_lossy().to_string());
+                }
+                #[cfg(debug_assertions)]
+                if let Some(target) = std::env::var_os("DOLEUNZIP_RENAME") {
+                    let target = target.to_string_lossy().replace('\\', "/");
+                    if let Some(index) = app.entries.iter().position(|entry| {
+                        !entry.is_dir && normalize_name(&entry.name) == target
+                    }) {
+                        app.selected = Some(index);
+                        app.start_inline_rename(index);
+                    }
                 }
             }
             LaunchMode::Extract => {
@@ -285,6 +286,8 @@ impl App {
     fn open_archive_with_password(&mut self, path: &Path, password: Option<&str>) {
         self.viewer = None;
         self.viewer_focus = false;
+        self.inline_rename = None;
+        self.pending_rename = None;
         let extension = path
             .extension()
             .and_then(|extension| extension.to_str())
@@ -869,6 +872,10 @@ impl App {
         let Some(index) = self.selected else {
             return;
         };
+        self.start_inline_rename(index);
+    }
+
+    fn start_inline_rename(&mut self, index: usize) {
         let Some(entry) = self.entries.get(index) else {
             return;
         };
@@ -882,54 +889,132 @@ impl App {
             .next()
             .unwrap_or(&entry.name)
             .to_string();
-        self.rename = RenameDialog {
-            open: true,
-            index: Some(index),
-            value: name,
-            error: None,
-        };
+        self.inline_rename = Some(InlineRename {
+            entry_index: index,
+            text: name,
+            focus_requested: true,
+            had_focus: false,
+        });
+        self.pending_rename = None;
+        self.error = None;
+        self.status.clear();
     }
 
-    fn apply_rename(&mut self) -> bool {
-        let Some(index) = self.rename.index else {
-            return false;
+    fn commit_inline_rename(&mut self) {
+        let Some(rename) = self.inline_rename.take() else {
+            return;
         };
-        let Some(entry) = self.entries.get(index) else {
-            return false;
-        };
-        let new_leaf = self.rename.value.trim();
+        let index = rename.entry_index;
+        let new_leaf = rename.text.trim().to_string();
         if new_leaf.is_empty()
             || new_leaf.contains('/')
             || new_leaf.contains('\\')
             || new_leaf == ".."
         {
-            self.rename.error = Some("파일 이름에는 경로를 넣을 수 없습니다.".to_string());
-            return false;
+            self.error = Some("파일 이름에는 경로를 넣을 수 없습니다.".to_string());
+            self.inline_rename = Some(InlineRename {
+                entry_index: rename.entry_index,
+                text: rename.text,
+                focus_requested: true,
+                had_focus: false,
+            });
+            return;
         }
 
+        let Some(entry) = self.entries.get(index) else {
+            return;
+        };
         let parent = entry
             .name
             .rsplit_once(['/', '\\'])
             .map(|(parent, _)| parent.to_string());
         let new_name = match parent {
             Some(parent) => format!("{parent}/{new_leaf}"),
-            None => new_leaf.to_string(),
+            None => new_leaf.clone(),
         };
 
         let Some(archive_path) = self.archive.clone() else {
-            return false;
+            self.inline_rename = Some(InlineRename {
+                entry_index: rename.entry_index,
+                text: rename.text,
+                focus_requested: true,
+                had_focus: false,
+            });
+            return;
         };
         match archive::rename_entry(&archive_path, index, &new_name) {
             Ok(()) => {
                 self.refresh_archive();
+                if let Some(position) = self
+                    .entries
+                    .iter()
+                    .position(|entry| normalize_name(&entry.name) == normalize_name(&new_name))
+                {
+                    self.selected = Some(position);
+                }
                 self.status = "이름을 바꿨습니다.".to_string();
-                self.rename = RenameDialog::default();
-                true
+                self.error = None;
             }
             Err(error) => {
-                self.rename.error = Some(error);
-                false
+                self.error = Some(error);
+                self.inline_rename = Some(InlineRename {
+                entry_index: rename.entry_index,
+                text: rename.text,
+                focus_requested: true,
+                had_focus: false,
+            });
             }
+        }
+    }
+
+    fn cancel_inline_rename(&mut self) {
+        self.inline_rename = None;
+        self.pending_rename = None;
+    }
+
+    fn poll_pending_rename(&mut self, ctx: &egui::Context) {
+        if self.inline_rename.is_some() {
+            self.pending_rename = None;
+            return;
+        }
+        if let Some((index, at)) = self.pending_rename {
+            let now = Instant::now();
+            if now >= at {
+                self.pending_rename = None;
+                self.start_inline_rename(index);
+            } else {
+                ctx.request_repaint_after(at - now);
+            }
+        }
+    }
+
+    fn dialog_open(&self) -> bool {
+        self.settings_open || self.compress.open || self.password.open || self.delete_confirm
+    }
+
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
+        if escape {
+            if self.inline_rename.is_some() {
+                self.cancel_inline_rename();
+            } else if self.viewer.is_none() && !self.dialog_open() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
+
+        if self.inline_rename.is_some() || self.dialog_open() {
+            return;
+        }
+
+        if ctx.input(|input| input.key_pressed(egui::Key::F2)) {
+            self.open_rename_dialog();
+        }
+        if ctx.input(|input| input.key_pressed(egui::Key::Delete))
+            && self.task.is_none()
+            && self.selected.is_some()
+        {
+            self.delete_confirm = true;
         }
     }
 
@@ -982,7 +1067,9 @@ impl App {
                 ui.spacing_mut().button_padding = egui::vec2(10.0, 3.0);
                 ui.spacing_mut().interact_size.y = 24.0;
                 egui::MenuBar::new().ui(ui, |ui| {
-                    ui.menu_button("파일", |ui| {
+                    ui.menu_button(
+                        egui::RichText::new("파일").font(theme::regular(13.0)),
+                        |ui| {
                         menu_style(ui);
                         if ui
                             .add_enabled(self.task.is_none(), egui::Button::new("열기..."))
@@ -1020,7 +1107,9 @@ impl App {
                         }
                     });
 
-                    ui.menu_button("편집", |ui| {
+                    ui.menu_button(
+                        egui::RichText::new("편집").font(theme::regular(13.0)),
+                        |ui| {
                         menu_style(ui);
                         let edit_enabled = self.task.is_none()
                             && self.archive.is_some()
@@ -1039,7 +1128,9 @@ impl App {
                         }
                     });
 
-                    ui.menu_button("보기", |ui| {
+                    ui.menu_button(
+                        egui::RichText::new("보기").font(theme::regular(13.0)),
+                        |ui| {
                         menu_style(ui);
                         if ui
                             .add_enabled(
@@ -1067,7 +1158,9 @@ impl App {
                         }
                     });
 
-                    ui.menu_button("도움말", |ui| {
+                    ui.menu_button(
+                        egui::RichText::new("도움말").font(theme::regular(13.0)),
+                        |ui| {
                         menu_style(ui);
                         if ui.button("정보").clicked() {
                             info_clicked = true;
@@ -1125,6 +1218,8 @@ impl App {
         self.current_folder = folder;
         self.selected = None;
         self.selected_folder = None;
+        self.inline_rename = None;
+        self.pending_rename = None;
         self.expanded.clear();
         self.expanded
             .extend(browse::ancestors(&self.current_folder));
@@ -1326,6 +1421,23 @@ impl App {
 
                     ui.style_mut().interaction.selectable_labels = false;
 
+                    let rename_index = self.inline_rename.as_ref().map(|rename| rename.entry_index);
+                    let mut rename_text = self
+                        .inline_rename
+                        .as_ref()
+                        .map(|rename| rename.text.clone())
+                        .unwrap_or_default();
+                    let mut rename_focus = self
+                        .inline_rename
+                        .as_ref()
+                        .is_some_and(|rename| rename.focus_requested);
+                    let mut rename_had_focus = self
+                        .inline_rename
+                        .as_ref()
+                        .is_some_and(|rename| rename.had_focus);
+                    let mut commit_rename = false;
+                    let mut pending_rename_click = None;
+
                     TableBuilder::new(ui)
                         .striped(false)
                         .resizable(false)
@@ -1395,14 +1507,69 @@ impl App {
                                                 IconKind::File
                                             },
                                         );
-                                        ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(item.display_name())
-                                                    .font(theme::regular(13.0)),
-                                            )
-                                            .selectable(false)
-                                            .wrap_mode(egui::TextWrapMode::Truncate),
-                                        );
+                                        if rename_index.is_some()
+                                            && rename_index == item.entry_index
+                                        {
+                                            let edit_id = ui
+                                                .make_persistent_id(("inline_rename", item.entry_index));
+                                            let response = ui.add(
+                                                egui::TextEdit::singleline(&mut rename_text)
+                                                    .id(edit_id)
+                                                    .font(theme::regular(13.0))
+                                                    .margin(egui::Margin::symmetric(4, 0))
+                                                    .desired_width(
+                                                        ui.available_width().max(80.0),
+                                                    ),
+                                            );
+                                            if rename_focus {
+                                                response.request_focus();
+                                                rename_focus = false;
+                                            }
+                                            if response.has_focus() {
+                                                rename_had_focus = true;
+                                            }
+                                            if rename_had_focus
+                                                && (response.lost_focus()
+                                                    || ui.input(|input| {
+                                                        input.key_pressed(egui::Key::Enter)
+                                                    }))
+                                            {
+                                                commit_rename = true;
+                                            }
+                                        } else {
+                                            let response = ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(item.display_name())
+                                                        .font(theme::regular(13.0)),
+                                                )
+                                                .selectable(false)
+                                                .sense(egui::Sense::click())
+                                                .wrap_mode(egui::TextWrapMode::Truncate),
+                                            );
+                                            if response.clicked() {
+                                                if item.is_dir {
+                                                    clicked_folder_row =
+                                                        Some(item.path.clone());
+                                                } else {
+                                                    if selected {
+                                                        pending_rename_click =
+                                                            item.entry_index;
+                                                    }
+                                                    clicked_entry = item.entry_index;
+                                                }
+                                            }
+                                            if response.double_clicked() {
+                                                if item.is_dir {
+                                                    enter_folder =
+                                                        Some(item.path.clone());
+                                                } else if item.entry_index.is_some()
+                                                    && viewer::is_image_name(&item.name)
+                                                {
+                                                    open_image = item.entry_index;
+                                                }
+                                                pending_rename_click = None;
+                                            }
+                                        }
                                     });
                                 });
                                 row.col(|ui| {
@@ -1445,26 +1612,49 @@ impl App {
                             });
                         });
 
-                    if go_up {
-                        let parent = browse::parent_path(&self.current_folder).to_string();
-                        self.navigate_to(parent);
+                    if commit_rename {
+                        if let Some(rename) = &mut self.inline_rename {
+                            rename.text = rename_text.clone();
+                        }
+                        self.commit_inline_rename();
+                    } else if self.inline_rename.is_some() {
+                        if let Some(rename) = &mut self.inline_rename {
+                            rename.text = rename_text;
+                            rename.focus_requested = rename_focus;
+                            rename.had_focus = rename_had_focus;
+                        }
+                    } else if let Some(index) = pending_rename_click {
+                        self.pending_rename =
+                            Some((index, Instant::now() + Duration::from_millis(450)));
+                    } else if ui.ctx().input(|input| input.pointer.any_click()) {
+                        self.pending_rename = None;
                     }
-                    if let Some(index) = clicked_entry {
-                        self.selected = Some(index);
-                        self.selected_folder = None;
-                    }
-                    if let Some(folder) = clicked_folder_row {
-                        self.selected = None;
-                        self.selected_folder = Some(folder);
-                    }
-                    if let Some(folder) = enter_folder {
-                        self.navigate_to(folder);
-                    }
-                    if let Some(index) = open_image {
-                        self.selected = Some(index);
-                        self.selected_folder = None;
-                        let ctx = ui.ctx().clone();
-                        self.open_viewer(index, &ctx);
+
+                    if !commit_rename {
+                        if open_image.is_some() || enter_folder.is_some() || go_up {
+                            self.pending_rename = None;
+                        }
+                        if go_up {
+                            let parent = browse::parent_path(&self.current_folder).to_string();
+                            self.navigate_to(parent);
+                        }
+                        if let Some(index) = clicked_entry {
+                            self.selected = Some(index);
+                            self.selected_folder = None;
+                        }
+                        if let Some(folder) = clicked_folder_row {
+                            self.selected = None;
+                            self.selected_folder = Some(folder);
+                        }
+                        if let Some(folder) = enter_folder {
+                            self.navigate_to(folder);
+                        }
+                        if let Some(index) = open_image {
+                            self.selected = Some(index);
+                            self.selected_folder = None;
+                            let ctx = ui.ctx().clone();
+                            self.open_viewer(index, &ctx);
+                        }
                     }
                 }
             });
@@ -1613,52 +1803,6 @@ impl App {
                     }
                 }
             }
-        }
-    }
-
-    fn rename_window(&mut self, ctx: &egui::Context) {
-        if !self.rename.open {
-            return;
-        }
-
-        let mut open = self.rename.open;
-        let mut apply = false;
-        let mut cancel = false;
-
-        egui::Window::new("이름 변경")
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .collapsible(false)
-            .resizable(false)
-            .default_width(420.0)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.label("새 파일 이름");
-                ui.add(egui::TextEdit::singleline(&mut self.rename.value).desired_width(300.0));
-                if let Some(error) = &self.rename.error {
-                    ui.colored_label(theme::DANGER, error);
-                }
-                ui.add_space(10.0);
-                ui.horizontal(|ui| {
-                    if ui.button("취소").clicked() {
-                        cancel = true;
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .add(egui::Button::new("변경").min_size(egui::vec2(72.0, 32.0)))
-                            .clicked()
-                        {
-                            apply = true;
-                        }
-                    });
-                });
-            });
-
-        self.rename.open = open;
-        if cancel {
-            self.rename = RenameDialog::default();
-        }
-        if apply {
-            self.apply_rename();
         }
     }
 
@@ -2049,6 +2193,9 @@ impl eframe::App for App {
         }
         self.window_focused = focused;
 
+        self.poll_pending_rename(&ctx);
+        self.handle_shortcuts(&ctx);
+
         self.poll_task(&ctx);
         self.poll_instance();
         if self.compact {
@@ -2081,7 +2228,6 @@ impl eframe::App for App {
         self.central(ui);
         self.compress_window(&ctx);
         self.password_window(&ctx);
-        self.rename_window(&ctx);
         self.delete_window(&ctx);
         self.settings_window(&ctx);
         self.update.window(&ctx);
@@ -2319,6 +2465,10 @@ fn menu_style(ui: &mut egui::Ui) {
     ui.set_min_width(180.0);
     ui.spacing_mut().button_padding = egui::vec2(10.0, 5.0);
     ui.spacing_mut().interact_size.y = 26.0;
+}
+
+fn normalize_name(name: &str) -> String {
+    name.replace('\\', "/")
 }
 
 fn compress_defaults(paths: &[PathBuf]) -> (String, PathBuf) {
