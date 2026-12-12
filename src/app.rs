@@ -1536,6 +1536,7 @@ impl App {
                                             .id(edit_id)
                                             .font(theme::regular(13.0))
                                             .margin(egui::Margin::same(0))
+                                            .vertical_align(egui::Align::Center)
                                             .desired_width(
                                                 (text_width + 10.0)
                                                     .clamp(48.0, ui.available_width()),
@@ -1571,15 +1572,26 @@ impl App {
                                                 commit_rename = true;
                                             }
                                         } else {
-                                            let response = ui.add(
-                                                egui::Label::new(
-                                                    egui::RichText::new(item.display_name())
-                                                        .font(theme::regular(13.0)),
-                                                )
-                                                .selectable(false)
-                                                .sense(egui::Sense::click())
-                                                .wrap_mode(egui::TextWrapMode::Truncate),
-                                            );
+                                            let response = ui
+                                                .vertical(|ui| {
+                                                    ui.spacing_mut().item_spacing.y = 0.0;
+                                                    let response = ui.add(
+                                                        egui::Label::new(
+                                                            egui::RichText::new(
+                                                                item.display_name(),
+                                                            )
+                                                            .font(theme::regular(13.0)),
+                                                        )
+                                                        .selectable(false)
+                                                        .sense(egui::Sense::click())
+                                                        .wrap_mode(
+                                                            egui::TextWrapMode::Truncate,
+                                                        ),
+                                                    );
+                                                    ui.add_space(4.0);
+                                                    response
+                                                })
+                                                .inner;
                                             if response.clicked() {
                                                 if item.is_dir {
                                                     clicked_folder_row =

@@ -1,6 +1,6 @@
 {
-    "version": "0.4.13",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.13/DoleunZip-0.4.13-setup.exe?v=c62894ff",
-    "sha256": "c62894ff4e83f787680eb4ceb572bb26098f0a887da9c8cbe5b3a9d7162300fe",
-    "notes": "0.4.13: 인라인 이름 바꾸기 상자 다듬기"
+    "version": "0.4.14",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.14/DoleunZip-0.4.14-setup.exe?v=6091dba8",
+    "sha256": "6091dba85afe6a10d3652c4eb0ba5330761ccd77338f09d9446e203a8c1a90aa",
+    "notes": "0.4.14: 목록/편집 텍스트 세로 가운데 정렬"
 }
