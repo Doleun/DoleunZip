@@ -1,6 +1,6 @@
 {
-    "version": "0.4.12",
-    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.12/DoleunZip-0.4.12-setup.exe?v=81443240",
-    "sha256": "81443240d692208d72b00d04b262664c000a829fa97a80502602e6487a20cb7e",
-    "notes": "0.4.12: 단축키·인라인 이름 바꾸기·메뉴 글자"
+    "version": "0.4.13",
+    "url": "https://github.com/Doleun/DoleunZip/releases/download/v0.4.13/DoleunZip-0.4.13-setup.exe?v=c62894ff",
+    "sha256": "c62894ff4e83f787680eb4ceb572bb26098f0a887da9c8cbe5b3a9d7162300fe",
+    "notes": "0.4.13: 인라인 이름 바꾸기 상자 다듬기"
 }

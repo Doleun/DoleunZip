@@ -1497,8 +1497,11 @@ impl App {
                                 row.set_selected(selected);
 
                                 row.col(|ui| {
+                                    let editing =
+                                        rename_index.is_some() && rename_index == item.entry_index;
                                     ui.horizontal(|ui| {
-                                        ui.spacing_mut().item_spacing.x = 4.0;
+                                        ui.spacing_mut().item_spacing.x =
+                                            if editing { 2.0 } else { 4.0 };
                                         draw_icon(
                                             ui,
                                             if item.is_dir {
@@ -1507,24 +1510,55 @@ impl App {
                                                 IconKind::File
                                             },
                                         );
-                                        if rename_index.is_some()
-                                            && rename_index == item.entry_index
-                                        {
-                                            let edit_id = ui
-                                                .make_persistent_id(("inline_rename", item.entry_index));
-                                            let response = ui.add(
-                                                egui::TextEdit::singleline(&mut rename_text)
-                                                    .id(edit_id)
-                                                    .font(theme::regular(13.0))
-                                                    .margin(egui::Margin::symmetric(4, 0))
-                                                    .desired_width(
-                                                        ui.available_width().max(80.0),
-                                                    ),
-                                            );
+                                        if editing {
+                                            ui.spacing_mut().interact_size.y = 22.0;
+                                            let edit_id = ui.make_persistent_id((
+                                                "inline_rename",
+                                                item.entry_index,
+                                            ));
+                                            let text_width = ui
+                                                .painter()
+                                                .layout_no_wrap(
+                                                    rename_text.clone(),
+                                                    theme::regular(13.0),
+                                                    theme::text(),
+                                                )
+                                                .size()
+                                                .x;
+                                            let frame = egui::Frame::new()
+                                                .fill(theme::surface())
+                                                .stroke(egui::Stroke::new(1.0, theme::PRIMARY))
+                                                .corner_radius(egui::CornerRadius::same(2))
+                                                .inner_margin(egui::Margin::symmetric(2, 0));
+                                            let mut output = egui::TextEdit::singleline(
+                                                &mut rename_text,
+                                            )
+                                            .id(edit_id)
+                                            .font(theme::regular(13.0))
+                                            .margin(egui::Margin::same(0))
+                                            .desired_width(
+                                                (text_width + 10.0)
+                                                    .clamp(48.0, ui.available_width()),
+                                            )
+                                            .frame(frame)
+                                            .show(ui);
                                             if rename_focus {
-                                                response.request_focus();
+                                                output.response.request_focus();
+                                                output.state.cursor.set_char_range(Some(
+                                                    egui::text::CCursorRange::two(
+                                                        egui::text::CCursor::new(0),
+                                                        egui::text::CCursor::new(
+                                                            rename_text.chars().count(),
+                                                        ),
+                                                    ),
+                                                ));
+                                                output.state.store(
+                                                    ui.ctx(),
+                                                    output.response.id,
+                                                );
                                                 rename_focus = false;
                                             }
+                                            let response = output.response;
                                             if response.has_focus() {
                                                 rename_had_focus = true;
                                             }
