@@ -1107,7 +1107,7 @@ impl App {
                         |ui| {
                         menu_style(ui);
                         if ui
-                            .add_enabled(self.task.is_none(), egui::Button::new("열기..."))
+                            .add_enabled(self.task.is_none(), egui::Button::new(egui::RichText::new("열기...").font(theme::regular(13.0))))
                             .clicked()
                         {
                             open_clicked = true;
@@ -1118,7 +1118,7 @@ impl App {
                                 self.task.is_none()
                                     && self.archive.is_some()
                                     && (self.selected.is_some() || self.selected_folder.is_some()),
-                                egui::Button::new("풀기"),
+                                egui::Button::new(egui::RichText::new("풀기").font(theme::regular(13.0))),
                             )
                             .clicked()
                         {
@@ -1127,17 +1127,17 @@ impl App {
                         if ui
                             .add_enabled(
                                 self.task.is_none() && self.archive.is_some(),
-                                egui::Button::new("전체 풀기"),
+                                egui::Button::new(egui::RichText::new("전체 풀기").font(theme::regular(13.0))),
                             )
                             .clicked()
                         {
                             extract_all_clicked = true;
                         }
                         ui.separator();
-                        if ui.button("설정...").clicked() {
+                        if ui.button(egui::RichText::new("설정...").font(theme::regular(13.0))).clicked() {
                             settings_clicked = true;
                         }
-                        if ui.button("종료").clicked() {
+                        if ui.button(egui::RichText::new("종료").font(theme::regular(13.0))).clicked() {
                             quit_clicked = true;
                         }
                     });
@@ -1150,13 +1150,13 @@ impl App {
                             && self.archive.is_some()
                             && self.selected.is_some();
                         if ui
-                            .add_enabled(edit_enabled, egui::Button::new("삭제"))
+                            .add_enabled(edit_enabled, egui::Button::new(egui::RichText::new("삭제").font(theme::regular(13.0))))
                             .clicked()
                         {
                             delete_clicked = true;
                         }
                         if ui
-                            .add_enabled(edit_enabled, egui::Button::new("이름변경..."))
+                            .add_enabled(edit_enabled, egui::Button::new(egui::RichText::new("이름변경...").font(theme::regular(13.0))))
                             .clicked()
                         {
                             rename_clicked = true;
@@ -1170,7 +1170,7 @@ impl App {
                         if ui
                             .add_enabled(
                                 self.archive.is_some() && !self.current_folder.is_empty(),
-                                egui::Button::new("상위 폴더"),
+                                egui::Button::new(egui::RichText::new("상위 폴더").font(theme::regular(13.0))),
                             )
                             .clicked()
                         {
@@ -1179,14 +1179,14 @@ impl App {
                         if ui
                             .add_enabled(
                                 self.archive.is_some() && !self.current_folder.is_empty(),
-                                egui::Button::new("처음으로"),
+                                egui::Button::new(egui::RichText::new("처음으로").font(theme::regular(13.0))),
                             )
                             .clicked()
                         {
                             root_clicked = true;
                         }
                         if ui
-                            .add_enabled(self.archive.is_some(), egui::Button::new("새로고침"))
+                            .add_enabled(self.archive.is_some(), egui::Button::new(egui::RichText::new("새로고침").font(theme::regular(13.0))))
                             .clicked()
                         {
                             refresh_clicked = true;
@@ -1197,7 +1197,7 @@ impl App {
                         egui::RichText::new("도움말").font(theme::regular(13.0)),
                         |ui| {
                         menu_style(ui);
-                        if ui.button("정보").clicked() {
+                        if ui.button(egui::RichText::new("정보").font(theme::regular(13.0))).clicked() {
                             info_clicked = true;
                         }
                     });
