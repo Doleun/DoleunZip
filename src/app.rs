@@ -543,17 +543,7 @@ impl App {
     }
 
     fn open_compress_dialog(&mut self, paths: Vec<PathBuf>) {
-        let first = paths.first().cloned().unwrap_or_default();
-        let name = first
-            .file_stem()
-            .or_else(|| first.file_name())
-            .and_then(|name| name.to_str())
-            .unwrap_or("압축파일")
-            .to_string();
-        let location = first
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from("."));
+        let (name, location) = compress_defaults(&paths);
 
         self.compress = CompressDialog {
             open: true,
@@ -2088,6 +2078,56 @@ fn draw_folder_tree(
     }
 }
 
+fn compress_defaults(paths: &[PathBuf]) -> (String, PathBuf) {
+    if let [path] = paths {
+        if path.is_dir() {
+            if let (Some(name), Some(parent)) = (
+                path.file_name().and_then(|name| name.to_str()),
+                path.parent(),
+            ) {
+                return (name.to_string(), parent.to_path_buf());
+            }
+        }
+    }
+
+    let parent = common_parent_dir(paths);
+    let name = parent
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .or_else(|| {
+            paths
+                .first()
+                .and_then(|path| path.file_stem())
+                .and_then(|name| name.to_str())
+        })
+        .unwrap_or("압축파일")
+        .to_string();
+
+    (name, parent)
+}
+
+fn common_parent_dir(paths: &[PathBuf]) -> PathBuf {
+    let absolute = paths
+        .iter()
+        .map(|path| std::path::absolute(path).unwrap_or_else(|_| path.clone()))
+        .collect::<Vec<_>>();
+
+    let mut base = absolute
+        .iter()
+        .filter_map(|path| path.parent().map(Path::to_path_buf))
+        .min_by_key(|path| path.components().count())
+        .unwrap_or_else(|| PathBuf::from("."));
+
+    while !absolute.iter().all(|path| path.starts_with(&base)) {
+        if !base.pop() {
+            break;
+        }
+    }
+
+    base
+}
+
 fn compress_form(ui: &mut egui::Ui, dialog: &mut CompressDialog) -> (bool, bool) {
     let mut start = false;
     let mut cancel = false;
@@ -2294,5 +2334,43 @@ fn split_label(value: Option<u64>) -> String {
         None => "사용 안 함".to_string(),
         Some(mb) if mb >= 1024 => format!("{} GB", mb / 1024),
         Some(mb) => format!("{mb} MB"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn defaults_to_containing_folder_name() {
+        let root = std::env::temp_dir().join(format!(
+            "doleunzip-defaults-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let photos = root.join("Photos");
+        fs::create_dir_all(&photos).unwrap();
+        let first = photos.join("a.txt");
+        let second = photos.join("b.txt");
+        fs::write(&first, b"a").unwrap();
+        fs::write(&second, b"b").unwrap();
+
+        let (name, location) = compress_defaults(&[first.clone(), second]);
+        assert_eq!(name, "Photos");
+        assert_eq!(location, photos);
+
+        let (name, location) = compress_defaults(&[photos.clone()]);
+        assert_eq!(name, "Photos");
+        assert_eq!(location, root);
+
+        let (name, location) = compress_defaults(&[first]);
+        assert_eq!(name, "Photos");
+        assert_eq!(location, photos);
+
+        let _ = fs::remove_dir_all(&root);
     }
 }
